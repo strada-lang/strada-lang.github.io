@@ -1,0 +1,74 @@
+            <h1>Static <span>Files</span></h1>
+            <p class="subtitle">Serve files fast and correctly: roots and aliases, index files and listings, caching headers, compression, ranges, sendfile.</p>
+
+            <h2>A whole site from a directory</h2>
+<pre lang="sh">
+cannoli --static ./public              # everything under ./public
+cannoli --static ./public --listing    # with directory listings
+</pre>
+<pre lang="ini">
+[static]
+root = /srv/www
+listing = false
+cache_max_age = 3600                   # Cache-Control: public, max-age=3600
+gzip = true                            # compress text on the fly
+precompressed = true                   # serve file.br / file.gz when present
+</pre>
+
+            <h2>Files alongside an application</h2>
+            <p>Usually files are one part of a site. A <code>[location]</code> serves them before the application sees the request:</p>
+<pre lang="ini">
+[location /assets/]
+alias = /srv/app/public/               # /assets/css/site.css -> /srv/app/public/css/site.css
+expires = 30d
+compress = on
+
+[location /downloads/]
+root = /srv                            # /downloads/a.zip -> /srv/downloads/a.zip
+autoindex = on
+
+[location /]
+root = /srv/site
+index = index.html index.htm
+try_files = $uri $uri.html $uri/index.html =404
+</pre>
+            <table>
+                <thead><tr><th>Directive</th><th>Does</th></tr></thead>
+                <tbody>
+                    <tr><td><code>root = DIR</code></td><td>The file is <code>DIR</code> + the whole request path</td></tr>
+                    <tr><td><code>alias = DIR</code></td><td>The file is <code>DIR</code> + the path after the location's prefix</td></tr>
+                    <tr><td><code>index = FILE ...</code></td><td>Files tried for a directory (default <code>index.html index.htm</code>)</td></tr>
+                    <tr><td><code>autoindex = on</code></td><td>A listing for directories without an index file</td></tr>
+                    <tr><td><code>try_files = A B ... FALLBACK</code></td><td>Serve the first that exists; otherwise the fallback: <code>=404</code> (any status), or a URI that is looked up again (<code>/index.html</code> for a single-page app)</td></tr>
+                    <tr><td><code>expires = TIME</code></td><td><code>Cache-Control: public, max-age=...</code></td></tr>
+                    <tr><td><code>compress = on</code></td><td>Brotli or gzip for text responses the client accepts</td></tr>
+                </tbody>
+            </table>
+
+            <h2>What a file response includes</h2>
+            <ul>
+                <li><strong>Types.</strong> The Content-Type comes from the extension (HTML, CSS, JavaScript, JSON, images, fonts, media, archives, ...).</li>
+                <li><strong>Validators.</strong> <code>ETag</code> and <code>Last-Modified</code>, and <code>304 Not Modified</code> for <code>If-None-Match</code> / <code>If-Modified-Since</code>.</li>
+                <li><strong>Ranges.</strong> <code>Range: bytes=...</code> gets a 206 with <code>Content-Range</code>, for resumable downloads and media seeking. Ranges always get the uncompressed bytes.</li>
+                <li><strong>Compression.</strong> Compressible files (text, JSON, JavaScript, CSS, SVG, ...) between 256 bytes and 1 MB are compressed on the fly, with brotli when the build has it and the client accepts it, otherwise gzip. A precompressed <code>file.br</code> or <code>file.gz</code> next to the file is served instead when it is at least as new. Responses carry <code>Vary: Accept-Encoding</code>, and each encoding has its own ETag.</li>
+                <li><strong>Large files</strong> (over 256 KB) are streamed from disk rather than read into memory. Over plain HTTP they go out with <code>sendfile(2)</code> (<code>server.sendfile</code>, on by default). With <code>server.aio = on</code>, loop workers read them on helper threads, so a slow disk does not hold up the worker's other connections.</li>
+                <li><strong>Safety.</strong> Paths are normalised before matching, so <code>..</code> cannot leave the root. Hidden files are not listed.</li>
+            </ul>
+
+            <h2>Precompressing at build time</h2>
+<pre lang="sh">
+# next to each asset: app.js.br and app.js.gz, served when the client accepts them
+find /srv/site -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.html' \) \
+     -exec brotli -k -q 11 {} \; -exec gzip -k -9 {} \;
+</pre>
+
+            <h2>Sending a file from a handler</h2>
+<pre lang="strada">
+func invoice(scalar $c) hash {
+    my str $id = $c->param("id");
+    if ($id !~ /^[0-9]+$/) { $c->not_found("No such invoice"); return $c->build_response(); }
+    $c->set_header("Content-Disposition", "attachment; filename=invoice-" . $id . ".pdf");
+    $c->sendfile("/srv/invoices/" . $id . ".pdf");
+    return $c->build_response();
+}
+</pre>

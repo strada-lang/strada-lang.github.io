@@ -1,0 +1,147 @@
+            <h1>Deployment &amp; <span>Operations</span></h1>
+            <p class="subtitle">Choosing a worker model, running under systemd, reloading without downtime, logs, health checks, metrics, and the limits that keep a server healthy.</p>
+
+            <h2>Ways to run</h2>
+            <table>
+                <thead><tr><th>Mode</th><th>Command</th><th>Use it for</th></tr></thead>
+                <tbody>
+                    <tr><td>Classic workers (default)</td><td><code>cannoli -w 8</code></td><td>Handlers that block: database drivers, Perl, CPU-heavy work. One connection per worker at a time</td></tr>
+                    <tr><td>Loop workers</td><td><code>cannoli --loop-workers</code> / <code>loop_workers = true</code></td><td>Many open connections: WebSockets, streams, slow clients, proxying, HTTP/2. Thousands of connections per worker</td></tr>
+                    <tr><td>Development</td><td><code>cannoli --dev</code></td><td>One process, interpreted libraries reload when saved</td></tr>
+                    <tr><td>FastCGI</td><td><code>cannoli --fastcgi --socket unix:/run/app.sock</code></td><td>Behind nginx or Apache (<a href="fastcgi-cgi.html#fastcgi-mode">details</a>)</td></tr>
+                    <tr><td>CGI</td><td><code>cannoli --cgi --library app.so</code></td><td>Apache's <code>cgi-bin</code>, one process per request (<a href="fastcgi-cgi.html#cgi-mode">details</a>)</td></tr>
+                </tbody>
+            </table>
+            <p><strong>How many workers?</strong> Classic workers: enough to cover the requests in progress at the busiest moment (each waiting handler holds one), often 2&ndash;4 per CPU core for database-backed applications. Loop workers: about one per CPU core; each connection costs about 64 KB. <code>max_requests</code> (1000 by default) recycles workers, which keeps slow leaks in application code harmless.</p>
+
+            <h2>Directly on ports 80 and 443, or behind a proxy</h2>
+            <p><strong>Directly:</strong> start as root with <code>server.user</code> (or under systemd with <code>CAP_NET_BIND_SERVICE</code>, below). The master binds the ports and reads the TLS keys, then the master and all workers switch to the user (supplementary groups are reset, configured log files are handed to the user). Libraries' <code>cannoli_init</code> runs before the switch.</p>
+            <p id="proxy"><strong>Behind nginx, Caddy or a load balancer:</strong> bind to loopback and trust the proxy:</p>
+<pre lang="ini">
+[server]
+host = 127.0.0.1
+port = 8080
+trusted_proxies = 127.0.0.1, ::1, 10.0.0.0/8
+</pre>
+            <p>From trusted proxies, <code>X-Forwarded-For</code> gives the client's address (<code>$c->remote_addr()</code>, <code>$remote_addr</code>, rate limits), <code>X-Forwarded-Proto</code> the scheme (session cookies get <code>Secure</code>), and their <code>X-Request-Id</code> is reused. Headers from anyone else are ignored.</p>
+
+            <h2>systemd</h2>
+<pre lang="ini">
+# /etc/systemd/system/cannoli.service   (contrib/cannoli.service in the repository)
+[Unit]
+Description=Cannoli web server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStartPre=/usr/local/bin/cannoli -t -c /etc/cannoli/cannoli.conf
+ExecStart=/usr/local/bin/cannoli -c /etc/cannoli/cannoli.conf
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+WatchdogSec=30
+Restart=on-failure
+User=www-data
+Group=www-data
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RuntimeDirectory=cannoli
+LogsDirectory=cannoli
+ReadWritePaths=/var/log/cannoli /var/lib/cannoli
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
+</pre>
+<pre lang="sh">
+sudo cp contrib/cannoli.service /etc/systemd/system/
+sudo cp contrib/cannoli.conf /etc/cannoli/cannoli.conf          # an annotated production configuration
+sudo systemctl daemon-reload && sudo systemctl enable --now cannoli
+sudo systemctl reload cannoli                                   # after editing, or after renewing certificates
+</pre>
+            <p>Cannoli tells systemd when it is ready, reloading and stopping, and pings the watchdog while the master is healthy. The repository's unit file has further hardening options.</p>
+
+            <h2>Signals, reloads and restarts</h2>
+            <table>
+                <thead><tr><th>Signal</th><th>Effect</th></tr></thead>
+                <tbody>
+                    <tr><td><code>SIGHUP</code></td><td>Read the configuration again. If it is valid, start a fresh generation of workers with it and let the old one finish (up to <code>shutdown_timeout</code>). If not, log why and keep running the old one</td></tr>
+                    <tr><td><code>SIGTERM</code>, <code>SIGINT</code></td><td>Graceful shutdown: stop accepting, finish requests in progress, exit (workers still busy after <code>shutdown_timeout</code> are killed)</td></tr>
+                </tbody>
+            </table>
+            <p>A reload applies everything except the listening addresses and ports, the worker model, the user, <code>app.library</code>, HTTP/3 itself and <code>[stream]</code> listeners; changes to those are logged as needing a restart. Certificates, CAs and OCSP responses are loaded again on every reload. A worker that crashes is replaced; workers that crash right after starting are restarted with an increasing delay instead of in a tight loop.</p>
+
+            <h2>Logs</h2>
+<pre lang="ini">
+[log]
+level = info                       # error, warn, info, debug
+access_file = /var/log/cannoli/access.log
+error_file = /var/log/cannoli/error.log
+format = '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time'
+rotate_size = 100M                 # rotate by size (or use logrotate: files are reopened for every line)
+rotate_keep = 10
+</pre>
+            <ul>
+                <li>The default access log is the Combined Log Format with the request time. Any <a href="reference.html#variables">variable</a> can go in <code>format</code>, including upstream and cache details.</li>
+                <li>Client-supplied values are escaped, so a request cannot forge a log line.</li>
+                <li>Rejected requests (400, 408, 413, 431, ...) are logged too, with the reason in place of the request line.</li>
+                <li>A handler that dies is logged with the request's ID; the client gets a plain 500 and the same ID in <code>X-Request-Id</code>.</li>
+            </ul>
+
+            <h2>Health checks and metrics</h2>
+<pre lang="ini">
+[server]
+health_path = /healthz             # {"status":"ok","workers":8,"busy":2,"uptime_sec":3600}
+
+[admin]
+enabled = true
+allowed_ips = 127.0.0.1, ::1, 10.0.0.0/8
+</pre>
+            <ul>
+                <li><code>health_path</code> is answered before anything else (no rate limits, no locations), cheaply enough for load-balancer probes.</li>
+                <li><code>/__admin</code> gives the answering worker's status as JSON; <code>/__admin/kill</code> recycles that worker.</li>
+                <li><code>/__admin/metrics</code> is Prometheus text, summed over all workers through the shared scoreboard: requests by status class, a latency histogram, response bytes, open and total connections, busy and idle workers, timeouts, handler errors, limit rejections.</li>
+            </ul>
+<pre lang="text">
+cannoli_up 1
+cannoli_workers{state="busy"} 2
+cannoli_workers{state="idle"} 6
+cannoli_open_connections 41
+cannoli_requests_total{code="2xx"} 1830412
+cannoli_requests_total{code="5xx"} 17
+cannoli_request_duration_seconds_bucket{le="0.05"} 1795003
+cannoli_request_duration_seconds_sum 9120.4
+cannoli_response_bytes_total 92813377102
+cannoli_rejected_total{reason="rate_limit"} 312
+cannoli_request_timeouts_total 55
+</pre>
+
+            <h2>Limits that keep a server healthy</h2>
+            <table>
+                <thead><tr><th>Setting (<code>[server]</code>)</th><th>Protects against</th></tr></thead>
+                <tbody>
+                    <tr><td><code>header_timeout</code>, <code>timeout</code>, <code>body_min_rate</code>, <code>write_timeout</code></td><td>Slow or silent clients (slowloris, stalled uploads, clients that stop reading): 408, and the worker moves on</td></tr>
+                    <tr><td><code>handler_timeout</code> (60 s)</td><td>A handler stuck in a loop or a call that never returns: the master kills and replaces that worker. Streams and WebSockets count as progress; <code>$c->long_running()</code> exempts a handler that is meant to wait</td></tr>
+                    <tr><td><code>keep_alive_requests</code>, <code>keep_alive_timeout</code></td><td>Persistent connections monopolising classic workers (they also close while other clients wait)</td></tr>
+                    <tr><td><code>max_body_size</code>, <code>max_header_size</code>, <code>body_spool_size</code></td><td>Large requests: 413 / 431; big bodies go to disk, not memory</td></tr>
+                    <tr><td><code>max_connections_per_ip</code>, <code>rate_limit</code></td><td>One client using up the server (429)</td></tr>
+                    <tr><td><code>max_requests</code></td><td>Slow memory growth in application code</td></tr>
+                </tbody>
+            </table>
+
+            <h2>Checklist</h2>
+            <ol>
+                <li>Build optimized (the default <code>make</code>) with the features you need (<code>./configure</code> shows them).</li>
+                <li>Validate in CI and before starting: <code>cannoli -t -c cannoli.conf</code>.</li>
+                <li>Run under systemd (or another supervisor) with a <code>pid_file</code>, an unprivileged user, and logs in <code>/var/log/cannoli</code>.</li>
+                <li>Set <code>trusted_proxies</code> when behind a proxy; otherwise leave it empty.</li>
+                <li>Turn on <code>health_path</code> and the metrics endpoint (restricted to monitoring addresses).</li>
+                <li>Add security headers in <code>[headers]</code>, and <code>Strict-Transport-Security</code> once HTTPS works.</li>
+                <li>Reload with <code>systemctl reload cannoli</code>, including from the certbot deploy hook.</li>
+            </ol>

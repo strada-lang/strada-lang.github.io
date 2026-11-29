@@ -1,0 +1,155 @@
+            <h1>Authentication &amp; <span>Access</span></h1>
+            <p class="subtitle">Who may reach what: address rules, passwords, client certificates, an auth service that decides, rate limits, and the hardening that is always on.</p>
+
+            <p>The checks below are configured per location (or per vhost) and run before any handler, whether the request is going to files, a proxied backend, PHP, a CGI script, a library or your routes. All of them must pass, in this order:</p>
+<pre lang="text">
+allow / deny  ─▶  client certificate rules  ─▶  auth_basic  ─▶  auth_request  ─▶  rate limits  ─▶  handler
+   403                   403                       401          401 / 403 / 500       503
+</pre>
+            <p>Nested locations and a vhost's locations inherit them; each can be set again or turned off (<code>auth_basic = off</code>, <code>auth_request = off</code>) further in.</p>
+
+            <h2>Address rules</h2>
+<pre lang="ini">
+[location /admin/]
+allow = 10.0.0.0/8
+allow = 2001:db8::/32
+allow = 192.168.1.17
+deny = all
+</pre>
+            <p>Rules are checked in order and the first that matches decides; an address no rule matches is let through. Behind a load balancer, list it in <code>server.trusted_proxies</code> so that the client's address comes from <code>X-Forwarded-For</code>.</p>
+
+            <h2>Passwords (HTTP Basic)</h2>
+<pre lang="ini">
+[location /private/]
+auth_basic = Members
+auth_basic_user_file = /etc/cannoli/htpasswd
+
+[location /private/ > /private/status]
+auth_basic = off                  # a health check without a password
+</pre>
+<pre lang="sh">
+htpasswd -B -c /etc/cannoli/htpasswd alice     # bcrypt (needs libcrypt in the build)
+htpasswd -m /etc/cannoli/htpasswd bob          # $apr1$ (works everywhere)
+</pre>
+            <p>The file may hold <code>$apr1$</code> and <code>{SHA}</code> entries, and, when Cannoli is built with libcrypt, bcrypt (<code>$2y$</code>) and SHA-crypt (<code>$5$</code>, <code>$6$</code>). The user is <code>$remote_user</code> in variables and logs, and <code>REMOTE_USER</code> for FastCGI and CGI. Use HTTPS: Basic auth sends the password with every request.</p>
+            <p>In application code the same check is <code>$c->check_basic_auth($user, $pass)</code> and <code>$c->require_basic_auth($realm)</code>, or the <code>Cannoli::Router::basic_auth</code> <a href="applications.html#middleware">middleware</a>.</p>
+
+            <h2 id="client-certs">Client certificates (mutual TLS)</h2>
+<!--md "### 4.2.2 Client certificates (mutual TLS)" "### 4.2.3 `auth_request`: an auth service decides"-->
+
+            <h3>Making a client CA and a certificate</h3>
+<pre lang="sh">
+# the CA (keep ca.key safe; give ca.pem to Cannoli as ssl.client_ca)
+openssl req -x509 -newkey rsa:3072 -nodes -keyout ca.key -out ca.pem -days 3650 -subj "/CN=Example Clients CA"
+# a client
+openssl req -newkey rsa:2048 -nodes -keyout alice.key -out alice.csr -subj "/O=Ops/CN=alice"
+openssl x509 -req -in alice.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 365 -out alice.pem \
+        -extfile <(printf 'extendedKeyUsage=clientAuth')
+# try it
+curl --cert alice.pem --key alice.key https://admin.example.com/admin/
+</pre>
+            <p>For a browser, bundle the certificate and key with <code>openssl pkcs12 -export -in alice.pem -inkey alice.key -out alice.p12</code> and import the file.</p>
+
+            <h3>Using the certificate in an application</h3>
+<pre lang="strada">
+func whoami(scalar $c) hash {
+    if ($c->client_cert_verify() ne "SUCCESS") {
+        $c->error(403, "A client certificate is required");
+        return $c->build_response();
+    }
+    $c->render_json({
+        "subject" => $c->client_cert_subject(),        # CN=alice,O=Ops
+        "issuer"  => $c->client_cert_issuer(),
+        "serial"  => $c->client_cert_serial(),
+        "sha256"  => $c->client_cert_fingerprint(),
+    });
+    return $c->build_response();
+}
+</pre>
+
+            <h2 id="auth-request">An auth service decides: <code>auth_request</code></h2>
+<!--md "### 4.2.3 `auth_request`: an auth service decides" "### 4.3 `[upstream NAME]`"-->
+
+            <h3>Single sign-on with oauth2-proxy</h3>
+<pre lang="ini">
+[location /oauth2/]                    # the proxy's own pages (sign in, callback)
+proxy_pass = http://127.0.0.1:4180
+proxy_set_header = Host $host
+
+[location = /oauth2/auth]
+internal = on
+proxy_pass = http://127.0.0.1:4180
+proxy_set_header = Host $host
+proxy_set_header = X-Original-URI $request_uri
+
+[location /]
+auth_request = /oauth2/auth
+auth_request_set = $user $upstream_http_x_auth_request_user
+auth_request_set = $email $upstream_http_x_auth_request_email
+proxy_pass = http://127.0.0.1:8080
+proxy_set_header = X-User $user
+proxy_set_header = X-Email $email
+</pre>
+            <p>A 401 from the check reaches the browser. To send people to the sign-in page instead, let the auth endpoint answer with a redirect page of its own, or have your application redirect on a missing <code>X-User</code>.</p>
+
+            <h3>An API-key check written in Strada</h3>
+<pre lang="strada">
+# keycheck.strada: the auth endpoint, as a library
+func cannoli_dispatch(scalar $c) str {
+    my str $key = $c->header("X-Api-Key");
+    if ($key eq "") {
+        $c->status(401);
+        $c->set_header("WWW-Authenticate", "ApiKey realm=\"api\"");
+        $c->render_text("");
+        return $c->done();
+    }
+    if ($key ne "k-123") {                       # look it up in a database here
+        $c->status(403);
+        $c->render_text("");
+        return $c->done();
+    }
+    $c->status(204);
+    $c->set_header("X-Client", "acme");          # becomes $client below
+    $c->render_text("");
+    return $c->done();
+}
+</pre>
+<pre lang="ini">
+[location = /_keycheck]
+internal = on
+library = /srv/app/keycheck.strada
+
+[location /api/]
+auth_request = /_keycheck
+auth_request_set = $client $upstream_http_x_client
+proxy_pass = http://api
+proxy_set_header = X-Client $client
+</pre>
+
+            <h2>Rate and connection limits</h2>
+<pre lang="ini">
+[server]
+max_connections_per_ip = 50          # concurrent connections from one address (429 above)
+rate_limit = 100                     # requests per window per address (429 with Retry-After)
+rate_limit_window = 10
+
+[limit_req_zone login]
+rate = 5r/m
+
+[location = /login]
+limit_req = zone=login burst=5 nodelay
+limit_req_status = 429
+</pre>
+            <p>All limits are counted across workers in shared memory. Trusted proxies are exempt from the per-address limits, and the address behind them is what counts.</p>
+
+            <h2>Always on</h2>
+            <ul>
+                <li><strong>Strict parsing.</strong> Malformed or ambiguous requests (whitespace before a colon, bare CR or LF, obsolete line folding, <code>Transfer-Encoding</code> with <code>Content-Length</code>, duplicate <code>Host</code>, bad chunk sizes) get 400, so request smuggling through a proxy in front does not work.</li>
+                <li><strong>Timeouts</strong> on every read and write (<code>header_timeout</code>, <code>timeout</code>, <code>body_min_rate</code>, <code>write_timeout</code>): slow or silent clients cannot hold workers.</li>
+                <li><strong>Limits</strong> on header size (431) and body size (413).</li>
+                <li><strong>Normalised paths</strong>: <code>..</code>, <code>.</code>, repeated slashes and escaped letters are resolved before matching, so a rule for <code>/admin/</code> also covers <code>/%61dmin/</code> and <code>//admin/</code>.</li>
+                <li><strong>Escaped logs</strong>: client-supplied values in the access log cannot forge log lines.</li>
+                <li><strong>No details in error pages</strong>: a handler that dies gives a plain 500; the details go to the error log.</li>
+                <li><strong>Privilege drop</strong>: started as root with <code>server.user</code>, Cannoli binds its ports and reads its keys first, then the master and every worker switch user. CGI scripts never run as root.</li>
+                <li><strong>Admin endpoint</strong> access is decided by the real connection address, never by forwarded headers.</li>
+            </ul>

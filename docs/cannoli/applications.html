@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Writing Applications - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html" class="active">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / Writing Applications
+            </div>
+
+<h1>Writing <span>Applications</span></h1>
+            <p class="subtitle">Routes, handlers, JSON, forms and uploads, cookies and sessions, templates, validation, middleware and error handling.</p>
+
+            <p>An application is a Strada program that creates a <code>Cannoli::App</code>, registers routes and calls <code>run</code>. It is compiled together with Cannoli's sources (<code>./build_test.sh myapp.strada</code> in a Cannoli checkout, see <a href="getting-started.html">Getting Started</a>). The same request object is available to <a href="libraries.html">handler libraries</a> loaded into the stock server, so most of this page applies to them too.</p>
+
+            <h2 id="routes">Routes</h2>
+<pre><code><span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$app</span> = <span class="func">Cannoli::App::new</span>();
+    <span class="func">Cannoli::App::get_c</span>(<span class="sigil">$app</span>, <span class="string">&quot;/&quot;</span>, \&amp;home);
+    <span class="func">Cannoli::App::get_c</span>(<span class="sigil">$app</span>, <span class="string">&quot;/users/:id&quot;</span>, \&amp;show_user);              <span class="comment"># named parameter</span>
+    <span class="func">Cannoli::App::get_c</span>(<span class="sigil">$app</span>, <span class="string">&quot;/files/(.+)&quot;</span>, \&amp;show_file);             <span class="comment"># regex with a capture</span>
+    <span class="func">Cannoli::App::post_c</span>(<span class="sigil">$app</span>, <span class="string">&quot;/users&quot;</span>, \&amp;create_user);
+    <span class="func">Cannoli::App::put_c</span>(<span class="sigil">$app</span>, <span class="string">&quot;/users/:id&quot;</span>, \&amp;update_user);
+    <span class="func">Cannoli::App::delete_c</span>(<span class="sigil">$app</span>, <span class="string">&quot;/users/:id&quot;</span>, \&amp;delete_user);
+    <span class="func">Cannoli::App::any_c</span>(<span class="sigil">$app</span>, <span class="string">&quot;/ping&quot;</span>, \&amp;ping);                        <span class="comment"># every method</span>
+    <span class="func">Cannoli::App::not_found</span>(<span class="sigil">$app</span>, \&amp;not_found);
+    <span class="keyword">return</span> <span class="func">Cannoli::App::run</span>(<span class="sigil">$app</span>);
+}</code></pre>
+            <table>
+                <thead><tr><th>Pattern</th><th>Matches</th><th>In the handler</th></tr></thead>
+                <tbody>
+                    <tr><td><code>/about</code></td><td>exactly <code>/about</code></td><td></td></tr>
+                    <tr><td><code>/users/:id</code></td><td><code>/users/42</code> (one path segment)</td><td><code>$c->param("id")</code>, also <code>$c->capture(0)</code></td></tr>
+                    <tr><td><code>/users/:id/posts/:post</code></td><td>several named segments</td><td><code>$c->param("post")</code></td></tr>
+                    <tr><td><code>/files/(.+)</code></td><td>a regex, anchored at both ends</td><td><code>$c->capture(0)</code>, <code>$c->captures()</code></td></tr>
+                </tbody>
+            </table>
+            <p>Routes are tried in the order they were added; the first that matches the method and path wins. <code>get_c</code>, <code>post_c</code>, <code>put_c</code>, <code>patch_c</code>, <code>delete_c</code> and <code>any_c</code> register handlers that receive the request object <code>$c</code>. The plain forms (<code>get</code>, <code>post</code>, <code>put</code>, <code>delete_route</code>, <code>any</code>) register <a href="#hash-handlers">hash-style handlers</a>.</p>
+
+            <h2 id="handlers">Handlers</h2>
+            <p>A handler receives <code>$c</code>, builds the response on it, and returns <code>$c->build_response()</code>:</p>
+<pre><code><span class="keyword">func</span> <span class="func">show_user</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$id</span> = <span class="sigil">$c</span>-&gt;<span class="func">param</span>(<span class="string">&quot;id&quot;</span>);
+    <span class="keyword">if</span> (<span class="sigil">$id</span> !~ /^[<span class="number">0</span>-<span class="number">9</span>]+$/) {
+        <span class="sigil">$c</span>-&gt;<span class="func">bad_request</span>(<span class="string">&quot;id must be a number&quot;</span>);
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+    }
+    <span class="sigil">$c</span>-&gt;<span class="func">render_json</span>({<span class="string">&quot;id&quot;</span> =&gt; <span class="sigil">$id</span>, <span class="string">&quot;name&quot;</span> =&gt; <span class="string">&quot;user &quot;</span> . <span class="sigil">$id</span>});
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}</code></pre>
+            <table>
+                <thead><tr><th>To send</th><th>Call</th></tr></thead>
+                <tbody>
+                    <tr><td>JSON (from a hash or array)</td><td><code>$c->render_json({"ok" => 1})</code></td></tr>
+                    <tr><td>HTML, text</td><td><code>$c->render_html($html)</code>, <code>$c->render_text($text)</code></td></tr>
+                    <tr><td>A template</td><td><code>$c->render("page.html", $vars)</code></td></tr>
+                    <tr><td>A status, a header, a content type</td><td><code>$c->status(201)</code>, <code>$c->set_header("X-Id", "7")</code>, <code>$c->content_type("text/csv")</code></td></tr>
+                    <tr><td>A redirect</td><td><code>$c->redirect("/login", 302)</code></td></tr>
+                    <tr><td>An error page</td><td><code>$c->error(403, "No")</code>, <code>$c->not_found("Gone")</code>, <code>$c->bad_request("...")</code></td></tr>
+                    <tr><td>A file</td><td><code>$c->sendfile("/srv/files/report.pdf")</code></td></tr>
+                    <tr><td>A body in pieces</td><td><code>$c->write_body($part)</code> (appends)</td></tr>
+                </tbody>
+            </table>
+            <p>The methods return <code>$c</code>, so they chain: <code>$c->status(201)->render_json($data)</code>. Everything the request carries (parameters, headers, cookies, the body, uploads, the client address) is on <a href="request-response.html">The Request Object</a> page.</p>
+
+            <h2 id="json-apis">JSON APIs</h2>
+<pre><code><span class="keyword">func</span> <span class="func">create_item</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$data</span> = <span class="sigil">$c</span>-&gt;<span class="func">json_body</span>();                  <span class="comment"># the parsed request body (undef if not JSON)</span>
+    <span class="keyword">if</span> (!<span class="keyword">defined</span>(<span class="sigil">$data</span>) || !<span class="keyword">exists</span>(<span class="sigil">$data</span>-&gt;{<span class="string">&quot;name&quot;</span>})) {
+        <span class="sigil">$c</span>-&gt;<span class="func">status</span>(<span class="number">422</span>);
+        <span class="sigil">$c</span>-&gt;<span class="func">render_json</span>({<span class="string">&quot;error&quot;</span> =&gt; <span class="string">&quot;name is required&quot;</span>});
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+    }
+    <span class="sigil">$c</span>-&gt;<span class="func">status</span>(<span class="number">201</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">set_header</span>(<span class="string">&quot;Location&quot;</span>, <span class="string">&quot;/items/1&quot;</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">render_json</span>({<span class="string">&quot;id&quot;</span> =&gt; <span class="number">1</span>, <span class="string">&quot;name&quot;</span> =&gt; <span class="sigil">$data</span>-&gt;{<span class="string">&quot;name&quot;</span>}, <span class="string">&quot;tags&quot;</span> =&gt; [<span class="string">&quot;new&quot;</span>]});
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}</code></pre>
+            <p><code>$c->json_param("name")</code> reads one field of a JSON body, and <code>$c->is_json()</code> says whether the request was sent as JSON. <code>$c->param()</code> reads query and form parameters (named route segments too).</p>
+
+            <h2 id="forms-and-uploads">Forms and uploads</h2>
+<pre><code><span class="keyword">func</span> <span class="func">upload</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="keyword">if</span> (<span class="sigil">$c</span>-&gt;<span class="func">has_file</span>(<span class="string">&quot;doc&quot;</span>) == <span class="number">0</span>) {
+        <span class="sigil">$c</span>-&gt;<span class="func">bad_request</span>(<span class="string">&quot;no file&quot;</span>);
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+    }
+    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$name</span> = <span class="sigil">$c</span>-&gt;<span class="func">file_name</span>(<span class="string">&quot;doc&quot;</span>);                <span class="comment"># as the browser sent it: never trust it as a path</span>
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$size</span> = <span class="sigil">$c</span>-&gt;<span class="func">file_size</span>(<span class="string">&quot;doc&quot;</span>);
+    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$type</span> = <span class="sigil">$c</span>-&gt;<span class="func">file_type</span>(<span class="string">&quot;doc&quot;</span>);
+    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$data</span> = <span class="sigil">$c</span>-&gt;<span class="func">file_content</span>(<span class="string">&quot;doc&quot;</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">render_json</span>({<span class="string">&quot;name&quot;</span> =&gt; <span class="sigil">$name</span>, <span class="string">&quot;size&quot;</span> =&gt; <span class="sigil">$size</span>, <span class="string">&quot;type&quot;</span> =&gt; <span class="sigil">$type</span>, <span class="string">&quot;title&quot;</span> =&gt; <span class="sigil">$c</span>-&gt;<span class="func">param</span>(<span class="string">&quot;title&quot;</span>)});
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}</code></pre>
+            <p>URL-encoded forms and <code>multipart/form-data</code> are parsed for you. Bodies over <code>server.body_spool_size</code> are received into a temporary file rather than memory; with <code>body_in_memory = false</code> a handler gets the file itself as <code>$c->body_file()</code>. <code>server.max_body_size</code> (10 MB by default) caps a request body.</p>
+
+            <h2 id="cookies-and-sessions">Cookies and sessions</h2>
+<pre><code><span class="keyword">func</span> <span class="func">login</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="comment"># ... check the password ...</span>
+    <span class="sigil">$c</span>-&gt;<span class="func">session_regenerate</span>();                 <span class="comment"># a new session id after logging in</span>
+    <span class="sigil">$c</span>-&gt;<span class="func">session_set</span>(<span class="string">&quot;user&quot;</span>, <span class="sigil">$c</span>-&gt;<span class="func">param</span>(<span class="string">&quot;user&quot;</span>));
+    <span class="sigil">$c</span>-&gt;<span class="func">session_save</span>();
+    <span class="sigil">$c</span>-&gt;<span class="func">flash_success</span>(<span class="string">&quot;Welcome back&quot;</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">redirect</span>(<span class="string">&quot;/me&quot;</span>, <span class="number">302</span>);
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}
+
+<span class="keyword">func</span> <span class="func">me</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$user</span> = <span class="sigil">$c</span>-&gt;<span class="func">session_get</span>(<span class="string">&quot;user&quot;</span>);
+    <span class="keyword">if</span> (!<span class="keyword">defined</span>(<span class="sigil">$user</span>)) {
+        <span class="sigil">$c</span>-&gt;<span class="func">redirect</span>(<span class="string">&quot;/login&quot;</span>, <span class="number">302</span>);
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+    }
+    <span class="sigil">$c</span>-&gt;<span class="func">render</span>(<span class="string">&quot;me.html&quot;</span>, {<span class="string">&quot;user&quot;</span> =&gt; <span class="sigil">$user</span>, <span class="string">&quot;notice&quot;</span> =&gt; <span class="sigil">$c</span>-&gt;<span class="func">get_flash</span>(<span class="string">&quot;success&quot;</span>)});
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}
+
+<span class="keyword">func</span> <span class="func">logout</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="sigil">$c</span>-&gt;<span class="func">session_destroy</span>();
+    <span class="sigil">$c</span>-&gt;<span class="func">expire_cookie</span>(<span class="string">&quot;remember&quot;</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">redirect</span>(<span class="string">&quot;/&quot;</span>, <span class="number">302</span>);
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}</code></pre>
+            <ul>
+                <li><code>$c->set_cookie($name, $value, $path, $max_age, $httponly, $secure, $samesite)</code>: <code>$max_age</code> above 0 keeps the cookie, 0 or -1 makes it last for the browser session. <code>$c->expire_cookie($name)</code> deletes one; <code>$c->header("Cookie")</code> or the <code>Cannoli::Request</code> helpers read them.</li>
+                <li>Sessions are files, stored under <code>/tmp/cannoli_sessions</code> when that is a private directory owned by the server's user (otherwise a per-user directory). <code>Cannoli::Session::configure($dir, $cookie_name, $ttl_seconds)</code> changes the directory, cookie and lifetime.</li>
+                <li>Two requests of one session may overlap: each save writes only what that request changed, on top of the stored copy, so they do not lose each other's values.</li>
+                <li>Session cookies are <code>HttpOnly</code>, and <code>Secure</code> on HTTPS (also behind a trusted proxy that says so).</li>
+                <li>Flash messages (<code>flash($key, $msg)</code>, <code>flash_success</code>, <code>flash_error</code>, <code>flash_warning</code>, <code>flash_info</code>; read once with <code>get_flash($key)</code>) live in the session.</li>
+            </ul>
+
+            <h2 id="templates">Templates</h2>
+<pre><code><span class="func">Cannoli::Template::init</span>(<span class="string">&quot;templates&quot;</span>);                  <span class="comment"># once, in main</span>
+
+<span class="keyword">func</span> <span class="func">page</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="sigil">$c</span>-&gt;<span class="func">render</span>(<span class="string">&quot;page.html&quot;</span>, {
+        <span class="string">&quot;title&quot;</span> =&gt; <span class="string">&quot;Orders&quot;</span>,
+        <span class="string">&quot;user&quot;</span>  =&gt; {<span class="string">&quot;name&quot;</span> =&gt; <span class="string">&quot;Ada&quot;</span>, <span class="string">&quot;admin&quot;</span> =&gt; <span class="number">1</span>},
+        <span class="string">&quot;items&quot;</span> =&gt; [{<span class="string">&quot;name&quot;</span> =&gt; <span class="string">&quot;tea&quot;</span>, <span class="string">&quot;qty&quot;</span> =&gt; <span class="number">2</span>}, {<span class="string">&quot;name&quot;</span> =&gt; <span class="string">&quot;cake&quot;</span>, <span class="string">&quot;qty&quot;</span> =&gt; <span class="number">1</span>}],
+    });
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}</code></pre>
+<pre><code>&lt;!-- templates/page.html --&gt;
+&lt;h1&gt;{{title}}&lt;/h1&gt;
+&lt;p&gt;Signed in as {{user.name}}{{#if user.admin}} (admin){{/if}}&lt;/p&gt;
+&lt;ul&gt;
+{{#each item in items}}
+  &lt;li class=&quot;{{#if @first}}first{{/if}}&quot;&gt;{{@index}}. {{item.name}} × {{item.qty}}&lt;/li&gt;
+{{/each}}
+&lt;/ul&gt;
+{{#if notice}}&lt;p class=&quot;notice&quot;&gt;{{notice}}&lt;/p&gt;{{else}}&lt;p&gt;No news.&lt;/p&gt;{{/if}}</code></pre>
+            <table>
+                <thead><tr><th>Syntax</th><th>Meaning</th></tr></thead>
+                <tbody>
+                    <tr><td><code>{{name}}</code>, <code>{{user.name}}</code></td><td>A value, HTML-escaped; dotted names reach into hashes</td></tr>
+                    <tr><td><code>{{{html}}}</code></td><td>A value without escaping</td></tr>
+                    <tr><td><code>{{#if x}}...{{else}}...{{/if}}</code></td><td>Conditional</td></tr>
+                    <tr><td><code>{{#each items}}...{{/each}}</code></td><td>A loop; each element's fields become names</td></tr>
+                    <tr><td><code>{{#each item in items}}...{{/each}}</code></td><td>A loop with a named element</td></tr>
+                    <tr><td><code>{{@index}}</code>, <code>{{@first}}</code>, <code>{{@last}}</code></td><td>Loop position</td></tr>
+                    <tr><td><code>{{#with user}}...{{/with}}</code></td><td>Change scope</td></tr>
+                    <tr><td><code>{{#set name = value}}</code></td><td>Set a variable</td></tr>
+                </tbody>
+            </table>
+            <p>Templates are cached and read again when the file changes. <code>render_with_layout($name, $layout, $vars)</code> wraps a page in a layout, and <code>render_string($text, $vars)</code> renders text that is not a file. For larger sites, Strada's <a href="../forma.html">Forma</a> template engine works with Cannoli too.</p>
+
+            <h2 id="validation">Validation</h2>
+<pre><code><span class="keyword">func</span> <span class="func">register</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$ok</span> = <span class="sigil">$c</span>-&gt;<span class="func">validate_or_error</span>({
+        <span class="string">&quot;name&quot;</span>  =&gt; [<span class="string">&quot;required&quot;</span>, <span class="string">&quot;min_length:2&quot;</span>, <span class="string">&quot;max_length:40&quot;</span>],
+        <span class="string">&quot;email&quot;</span> =&gt; [<span class="string">&quot;required&quot;</span>, <span class="string">&quot;email&quot;</span>],
+        <span class="string">&quot;age&quot;</span>   =&gt; [<span class="string">&quot;integer&quot;</span>, <span class="string">&quot;min:13&quot;</span>],
+        <span class="string">&quot;plan&quot;</span>  =&gt; [<span class="string">&quot;required&quot;</span>, <span class="string">&quot;in:free,pro&quot;</span>],
+    });
+    <span class="keyword">if</span> (<span class="sigil">$ok</span> == <span class="number">0</span>) { <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>(); }   <span class="comment"># 400 with {&quot;errors&quot;: {&quot;email&quot;: &quot;...&quot;}}</span>
+    <span class="sigil">$c</span>-&gt;<span class="func">status</span>(<span class="number">201</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">render_json</span>({<span class="string">&quot;welcome&quot;</span> =&gt; <span class="sigil">$c</span>-&gt;<span class="func">param</span>(<span class="string">&quot;name&quot;</span>)});
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}</code></pre>
+            <p>Rules: <code>required</code>, <code>email</code>, <code>url</code>, <code>numeric</code>, <code>integer</code>, <code>alphanumeric</code>, <code>min:N</code>, <code>max:N</code>, <code>min_length:N</code>, <code>max_length:N</code>, <code>in:a,b,c</code>, <code>regex:PATTERN</code>. A JSON body's fields are validated like form fields. <code>$c->validate($rules)</code> returns the validator for your own error handling (<code>Cannoli::Validation::validate($v)</code>, <code>Cannoli::Validation::errors($v)</code>).</p>
+
+            <h2 id="middleware">Middleware</h2>
+            <p>Middleware runs around handlers. It receives <code>$c</code> and the next step, and either calls it or answers itself. It runs for requests that match a route (a 404 never reaches it):</p>
+<pre><code><span class="keyword">func</span> <span class="func">require_api_key</span>(<span class="type">scalar</span> <span class="sigil">$c</span>, <span class="type">scalar</span> <span class="sigil">$next</span>) <span class="type">hash</span> {
+    <span class="keyword">if</span> (<span class="sigil">$c</span>-&gt;<span class="func">header</span>(<span class="string">&quot;X-Api-Key&quot;</span>) ne <span class="string">&quot;s3cret&quot;</span>) {
+        <span class="sigil">$c</span>-&gt;<span class="func">status</span>(<span class="number">401</span>);
+        <span class="sigil">$c</span>-&gt;<span class="func">render_json</span>({<span class="string">&quot;error&quot;</span> =&gt; <span class="string">&quot;bad key&quot;</span>});
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+    }
+    <span class="keyword">return</span> <span class="sigil">$next</span>-&gt;(<span class="sigil">$c</span>);
+}
+
+<span class="keyword">func</span> <span class="func">add_timing</span>(<span class="type">scalar</span> <span class="sigil">$c</span>, <span class="type">scalar</span> <span class="sigil">$next</span>) <span class="type">hash</span> {
+    <span class="keyword">my</span> <span class="type">hash</span> <span class="sigil">%res</span> = <span class="sigil">$next</span>-&gt;(<span class="sigil">$c</span>);
+    <span class="sigil">$res</span>{<span class="string">&quot;headers&quot;</span>}-&gt;{<span class="string">&quot;X-Served-By&quot;</span>} = <span class="string">&quot;api&quot;</span>;
+    <span class="keyword">return</span> <span class="sigil">%res</span>;
+}
+
+<span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$app</span> = <span class="func">Cannoli::App::new</span>();
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$r</span> = <span class="sigil">$app</span>-&gt;{<span class="string">&quot;router&quot;</span>};
+    <span class="func">Cannoli::Router::use</span>(<span class="sigil">$r</span>, \&amp;add_timing);                                    <span class="comment"># every route</span>
+    <span class="func">Cannoli::Router::use</span>(<span class="sigil">$r</span>, <span class="func">Cannoli::Router::cors_middleware</span>(<span class="string">&quot;https://app.example.com&quot;</span>));
+    <span class="func">Cannoli::Router::get_m</span>(<span class="sigil">$r</span>, <span class="string">&quot;/api/stats&quot;</span>, \&amp;stats, [\&amp;require_api_key]);    <span class="comment"># one route</span>
+    <span class="func">Cannoli::Router::group</span>(<span class="sigil">$r</span>, <span class="string">&quot;/admin&quot;</span>, <span class="keyword">func</span> (<span class="type">scalar</span> <span class="sigil">$g</span>) {                    <span class="comment"># a prefix</span>
+        <span class="func">Cannoli::Router::get_m</span>(<span class="sigil">$g</span>, <span class="string">&quot;/users&quot;</span>, \&amp;admin_users,
+            [<span class="func">Cannoli::Router::basic_auth</span>(<span class="string">&quot;admin&quot;</span>, <span class="string">&quot;change-me&quot;</span>, <span class="string">&quot;Admin&quot;</span>)]);
+    });
+    <span class="keyword">return</span> <span class="func">Cannoli::App::run</span>(<span class="sigil">$app</span>);
+}</code></pre>
+            <table>
+                <thead><tr><th>Built in</th><th>Does</th></tr></thead>
+                <tbody>
+                    <tr><td><code>Cannoli::Router::cors_middleware($origin)</code></td><td>CORS headers; answers a preflight <code>OPTIONS</code> request that reaches a route (register the path with <code>any_c</code>, or a <code>Cannoli::Router::any_m</code> route, so preflights match)</td></tr>
+                    <tr><td><code>Cannoli::Router::rate_limit($requests, $seconds, $key)</code></td><td>Requests per client address, shared by all workers; 429 with <code>Retry-After</code> and <code>X-RateLimit-*</code> headers</td></tr>
+                    <tr><td><code>Cannoli::Router::basic_auth($user, $pass, $realm)</code>, <code>basic_auth_validate(\&amp;check, $realm)</code></td><td>Basic authentication, fixed or with your own check</td></tr>
+                    <tr><td><code>\&amp;Cannoli_Router_compression_middleware</code></td><td>Compress responses the client accepts</td></tr>
+                    <tr><td><code>\&amp;Cannoli_Router_logging_middleware</code></td><td>Print each request</td></tr>
+                </tbody>
+            </table>
+            <p><code>Cannoli::Router::use_after($r, $fn)</code> adds middleware that runs once the response is decided, also when another middleware answered early. For checks that belong in front of the whole site (address rules, passwords, an auth service), the <a href="security.html">configuration file</a> is often simpler.</p>
+
+            <h2 id="errors">Errors</h2>
+<pre><code><span class="keyword">func</span> <span class="func">on_error</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="sigil">$c</span>-&gt;<span class="func">status</span>(<span class="sigil">$c</span>-&gt;<span class="func">error_code</span>());
+    <span class="sigil">$c</span>-&gt;<span class="func">render_json</span>({<span class="string">&quot;error&quot;</span> =&gt; <span class="sigil">$c</span>-&gt;<span class="func">error_code</span>(), <span class="string">&quot;message&quot;</span> =&gt; <span class="string">&quot;Something went wrong&quot;</span>});
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}
+
+<span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$app</span> = <span class="func">Cannoli::App::new</span>();
+    <span class="func">Cannoli::App::error</span>(<span class="sigil">$app</span>, <span class="number">500</span>, \&amp;on_error);          <span class="comment"># a handler that dies ends up here</span>
+    <span class="func">Cannoli::App::not_found</span>(<span class="sigil">$app</span>, \&amp;not_found);
+    <span class="comment"># ...</span>
+}</code></pre>
+            <p>A handler that dies produces a 500 and the worker carries on. Without a handler of your own, the details go to the error log and the client gets a plain error page. With <code>Cannoli::App::error($app, 500, ...)</code>, your handler gets <code>$c->error_code()</code> and <code>$c->error_message()</code> (the error text: log it, do not show it). <code>Cannoli::App::error($app, 404, ...)</code> works the same way for unmatched paths, and <code>Cannoli::App::error_handler($app, \&amp;fn)</code> is a hash-style fallback for errors when no 500 handler is set (the error is in <code>$req{"_error"}</code>).</p>
+
+            <h2 id="hash-handlers">Hash-style handlers</h2>
+            <p>The plain route functions take handlers that receive the request as a hash and return a response hash, built with <code>Cannoli::Response</code>:</p>
+<pre><code><span class="keyword">func</span> <span class="func">get_user</span>(<span class="type">hash</span> <span class="sigil">%req</span>) <span class="type">hash</span> {
+    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$id</span> = <span class="sigil">$req</span>{<span class="string">&quot;captures&quot;</span>}-&gt;[<span class="number">0</span>];
+    <span class="keyword">my</span> <span class="type">hash</span> <span class="sigil">%res</span> = <span class="func">Cannoli::Response::json</span>(<span class="number">200</span>, <span class="string">&quot;{\&quot;id\&quot;:\&quot;&quot;</span> . <span class="sigil">$id</span> . <span class="string">&quot;\&quot;}&quot;</span>);
+    <span class="func">Cannoli::Response::header</span>(<span class="sigil">%res</span>, <span class="string">&quot;Cache-Control&quot;</span>, <span class="string">&quot;no-store&quot;</span>);
+    <span class="keyword">return</span> <span class="sigil">%res</span>;
+}
+
+<span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$app</span> = <span class="func">Cannoli::App::new</span>();
+    <span class="func">Cannoli::App::get</span>(<span class="sigil">$app</span>, <span class="string">&quot;/api/users/([0-9]+)&quot;</span>, \&amp;get_user);
+    <span class="keyword">return</span> <span class="func">Cannoli::App::run</span>(<span class="sigil">$app</span>);
+}</code></pre>
+            <p>They suit small, fast endpoints. Middleware, sessions and templates are easier with <code>$c</code>. The request hash and the response helpers are listed on <a href="request-response.html#hash">The Request Object</a> page.</p>
+
+            <h2 id="running-the-application">Running the application</h2>
+<pre><code><span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$app</span> = <span class="func">Cannoli::App::new</span>();
+    <span class="func">Cannoli::App::configure</span>(<span class="sigil">$app</span>, <span class="string">&quot;/etc/myapp/cannoli.conf&quot;</span>);   <span class="comment"># optional: the configuration file</span>
+    <span class="comment"># ... routes ...</span>
+    <span class="keyword">return</span> <span class="func">Cannoli::App::run</span>(<span class="sigil">$app</span>);                              <span class="comment"># or run_dev($app): one process</span>
+}</code></pre>
+            <p>An application accepts the server's command-line options (<code>-p</code>, <code>-h</code>, <code>-w</code>, <code>--fastcgi</code>, <code>--socket</code>), and its configuration file can use everything the stock server's can: <a href="routing.html">locations</a>, <a href="proxy.html">proxying</a>, <a href="protocols.html">TLS and HTTP/2</a>. <code>Cannoli::App::dump_routes($app)</code> prints the route table.</p>
+
+            <div class="page-nav">
+                <a href="getting-started.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">Getting Started</span>
+                </a>
+                <a href="request-response.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">The Request Object</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

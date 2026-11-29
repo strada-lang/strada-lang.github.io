@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authentication &amp; Access - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html" class="active">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / Authentication &amp; Access
+            </div>
+
+<h1>Authentication &amp; <span>Access</span></h1>
+            <p class="subtitle">Who may reach what: address rules, passwords, client certificates, an auth service that decides, rate limits, and the hardening that is always on.</p>
+
+            <p>The checks below are configured per location (or per vhost) and run before any handler, whether the request is going to files, a proxied backend, PHP, a CGI script, a library or your routes. All of them must pass, in this order:</p>
+<pre><code>allow / deny  ─▶  client certificate rules  ─▶  auth_basic  ─▶  auth_request  ─▶  rate limits  ─▶  handler
+   403                   403                       401          401 / 403 / 500       503</code></pre>
+            <p>Nested locations and a vhost's locations inherit them; each can be set again or turned off (<code>auth_basic = off</code>, <code>auth_request = off</code>) further in.</p>
+
+            <h2 id="address-rules">Address rules</h2>
+<pre><code><span class="keyword">[location /admin/]</span>
+<span class="func">allow</span> = 10.0.0.0/8
+<span class="func">allow</span> = 2001:db8::/32
+<span class="func">allow</span> = 192.168.1.17
+<span class="func">deny</span> = all</code></pre>
+            <p>Rules are checked in order and the first that matches decides; an address no rule matches is let through. Behind a load balancer, list it in <code>server.trusted_proxies</code> so that the client's address comes from <code>X-Forwarded-For</code>.</p>
+
+            <h2 id="passwords-http-basic">Passwords (HTTP Basic)</h2>
+<pre><code><span class="keyword">[location /private/]</span>
+<span class="func">auth_basic</span> = Members
+<span class="func">auth_basic_user_file</span> = /etc/cannoli/htpasswd
+
+<span class="keyword">[location /private/ &gt; /private/status]</span>
+<span class="func">auth_basic</span> = off<span class="comment">                  # a health check without a password</span></code></pre>
+<pre><code>htpasswd -B -c /etc/cannoli/htpasswd alice    <span class="comment"> # bcrypt (needs libcrypt in the build)</span>
+htpasswd -m /etc/cannoli/htpasswd bob         <span class="comment"> # $apr1$ (works everywhere)</span></code></pre>
+            <p>The file may hold <code>$apr1$</code> and <code>{SHA}</code> entries, and, when Cannoli is built with libcrypt, bcrypt (<code>$2y$</code>) and SHA-crypt (<code>$5$</code>, <code>$6$</code>). The user is <code>$remote_user</code> in variables and logs, and <code>REMOTE_USER</code> for FastCGI and CGI. Use HTTPS: Basic auth sends the password with every request.</p>
+            <p>In application code the same check is <code>$c->check_basic_auth($user, $pass)</code> and <code>$c->require_basic_auth($realm)</code>, or the <code>Cannoli::Router::basic_auth</code> <a href="applications.html#middleware">middleware</a>.</p>
+
+            <h2 id="client-certs">Client certificates (mutual TLS)</h2>
+<p>With <code>ssl.verify_client</code>, the server asks HTTPS clients (HTTP/1.1, HTTP/2
+and HTTP/3) for a certificate and verifies it against <code>ssl.client_ca</code> and,
+if given, <code>ssl.client_crl</code>. The handshake always completes, so a missing or
+bad certificate becomes an HTTP answer (as in nginx) rather than a TLS
+error the browser shows:</p>
+<pre><code><span class="keyword">[ssl]</span>
+<span class="func">enabled</span> = 1
+<span class="func">cert</span> = /etc/ssl/server.pem
+<span class="func">key</span> = /etc/ssl/server.key
+<span class="func">verify_client</span> = optional<span class="comment">          # or &amp;quot;on&amp;quot;: every HTTPS request needs one (400)</span>
+<span class="func">client_ca</span> = /etc/ssl/clients-ca.pem
+<span class="func">client_crl</span> = /etc/ssl/clients.crl
+
+<span class="keyword">[location /admin/]</span>
+<span class="func">require_client_cert</span> = on<span class="comment">          # 403 without a verified certificate</span>
+<span class="func">client_cert_subject</span> = (^|,)O=Ops(,|$)
+
+<span class="keyword">[location /api/]</span>
+<span class="func">proxy_pass</span> = http://backend
+<span class="func">proxy_set_header</span> = X-Client-DN <span class="sigil">$ssl_client_s_dn</span>
+<span class="func">proxy_set_header</span> = X-Client-Verify <span class="sigil">$ssl_client_verify</span></code></pre>
+<ul>
+<li><strong>What the request carries:</strong></li>
+<li><code>$ssl_client_verify</code>: <code>SUCCESS</code>, <code>FAILED:reason</code> (<code>FAILED:certificate
+    revoked</code>, <code>FAILED:unable to get local issuer certificate</code>, ...) or
+    <code>NONE</code>.</li>
+<li><code>$ssl_client_s_dn</code> and <code>$ssl_client_i_dn</code>: subject and issuer, RFC
+    2253 (<code>CN=alice,O=Eng</code>).</li>
+<li><code>$ssl_client_serial</code> (hex), and the validity dates <code>$ssl_client_v_start</code>
+    and <code>$ssl_client_v_end</code>.</li>
+<li><code>$ssl_client_fingerprint</code> (SHA-1, as nginx) and
+    <code>$ssl_client_fingerprint_sha256</code>.</li>
+<li><code>$ssl_client_cert</code> (PEM) and <code>$ssl_client_escaped_cert</code> (PEM,
+    URL-encoded, for a header).</li>
+<li><strong>In handlers:</strong> <code>$c-&gt;client_cert_verify()</code>, <code>_subject()</code>, <code>_issuer()</code>,
+  <code>_serial()</code>, <code>_fingerprint()</code> (SHA-256) and <code>_pem()</code>.</li>
+<li><strong>FastCGI and CGI</strong> get Apache's names: <code>SSL_CLIENT_VERIFY</code>,
+  <code>SSL_CLIENT_S_DN</code>, <code>SSL_CLIENT_I_DN</code>, <code>SSL_CLIENT_M_SERIAL</code>,
+  <code>SSL_CLIENT_V_START</code>, <code>SSL_CLIENT_V_END</code> and <code>SSL_CLIENT_CERT</code>.</li>
+<li><strong>Location rules:</strong></li>
+<li><code>require_client_cert = on</code> lets only verified certificates through.</li>
+<li><code>client_cert_subject</code> / <code>client_cert_issuer</code> also require the DN to
+    match a regex.</li>
+<li>Both are inherited by nested locations and from a vhost, like other
+    access rules.</li>
+<li>Anything else gets a 403.</li>
+<li><strong>Notes:</strong></li>
+<li><code>client_cert_subject</code> is checked only after the certificate has
+    verified, so a self-made certificate with the right name does not
+    pass.</li>
+<li>With <code>client_crl</code>, OpenSSL checks revocation for every certificate in
+    the chain, so each CA needs a CRL in the file.</li>
+<li>The CA and CRL are loaded again on SIGHUP, which replaces the old ones.</li>
+<li>Plain HTTP requests never carry a certificate.</li>
+<li>A backend behind <code>proxy_pass</code> should only believe the certificate
+    headers that Cannoli sets: <code>proxy_set_header</code> replaces any the client
+    sent itself.</li>
+</ul>
+
+            <h3 id="making-a-client-ca-and-a-certificate">Making a client CA and a certificate</h3>
+<pre><code><span class="comment"># the CA (keep ca.key safe; give ca.pem to Cannoli as ssl.client_ca)</span>
+openssl req -x509 -newkey rsa:3072 -nodes -keyout ca.key -out ca.pem -days 3650 -subj &quot;/CN=Example Clients CA&quot;
+<span class="comment"># a client</span>
+openssl req -newkey rsa:2048 -nodes -keyout alice.key -out alice.csr -subj &quot;/O=Ops/CN=alice&quot;
+openssl x509 -req -in alice.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 365 -out alice.pem \
+        -extfile &lt;(printf &#x27;extendedKeyUsage=clientAuth&#x27;)
+<span class="comment"># try it</span>
+curl --cert alice.pem --key alice.key https://admin.example.com/admin/</code></pre>
+            <p>For a browser, bundle the certificate and key with <code>openssl pkcs12 -export -in alice.pem -inkey alice.key -out alice.p12</code> and import the file.</p>
+
+            <h3 id="using-the-certificate-in-an-application">Using the certificate in an application</h3>
+<pre><code><span class="keyword">func</span> <span class="func">whoami</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="keyword">if</span> (<span class="sigil">$c</span>-&gt;<span class="func">client_cert_verify</span>() ne <span class="string">&quot;SUCCESS&quot;</span>) {
+        <span class="sigil">$c</span>-&gt;<span class="func">error</span>(<span class="number">403</span>, <span class="string">&quot;A client certificate is required&quot;</span>);
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+    }
+    <span class="sigil">$c</span>-&gt;<span class="func">render_json</span>({
+        <span class="string">&quot;subject&quot;</span> =&gt; <span class="sigil">$c</span>-&gt;<span class="func">client_cert_subject</span>(),        <span class="comment"># CN=alice,O=Ops</span>
+        <span class="string">&quot;issuer&quot;</span>  =&gt; <span class="sigil">$c</span>-&gt;<span class="func">client_cert_issuer</span>(),
+        <span class="string">&quot;serial&quot;</span>  =&gt; <span class="sigil">$c</span>-&gt;<span class="func">client_cert_serial</span>(),
+        <span class="string">&quot;sha256&quot;</span>  =&gt; <span class="sigil">$c</span>-&gt;<span class="func">client_cert_fingerprint</span>(),
+    });
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}</code></pre>
+
+            <h2 id="auth-request">An auth service decides: <code>auth_request</code></h2>
+<p><code>auth_request = URI</code> asks another endpoint whether each request may go on,
+like nginx's <code>auth_request</code>. This is how single sign-on proxies, OAuth/OIDC
+gateways, JWT checkers and API-key services plug in:</p>
+<pre><code><span class="keyword">[location = /_auth]</span>               <span class="comment"># the check: a location like any other</span>
+<span class="func">internal</span> = on<span class="comment">                     # not reachable from outside</span>
+<span class="func">proxy_pass</span> = http://127.0.0.1:4180/oauth2/auth
+<span class="func">proxy_set_header</span> = X-Original-URI <span class="sigil">$request_uri</span>
+<span class="func">proxy_set_header</span> = X-Original-Method <span class="sigil">$request_method</span>
+
+<span class="keyword">[location /app/]</span>
+<span class="func">auth_request</span> = /_auth
+<span class="func">auth_request_set</span> = <span class="sigil">$user</span> <span class="sigil">$upstream_http_x_auth_request_user</span>
+<span class="func">proxy_pass</span> = http://app
+<span class="func">proxy_set_header</span> = X-User <span class="sigil">$user</span>
+
+<span class="keyword">[location /app/ &gt; /app/health]</span>
+<span class="func">auth_request</span> = off<span class="comment">                # nested locations inherit it; this one opts out</span></code></pre>
+<ul>
+<li><strong>The subrequest:</strong></li>
+<li>It is a GET to <code>URI</code> with the original request's headers (cookies,
+    <code>Authorization</code>, ...) and no body.</li>
+<li><code>$request_uri</code> and <code>$request_method</code> in the auth location are the
+    original request's, so they can be forwarded as above.</li>
+<li>It is dispatched like any request: a location with <code>proxy_pass</code> (an
+    external service), a <code>library</code> (a check in Strada), a <code>return</code>, or the
+    application's own routes.</li>
+<li>It never writes to the client, and a subrequest never makes another
+    auth subrequest.</li>
+<li><strong>The answer:</strong></li>
+<li>2xx: the request goes on.</li>
+<li>401: the client gets 401, with the auth service's <code>WWW-Authenticate</code>.</li>
+<li>403: the client gets 403.</li>
+<li>Anything else (a 500, a timeout, a service that is down): the client
+    gets 500, logged with the status.</li>
+<li><strong><code>auth_request_set = $name VALUE</code></strong> runs after the answer arrives.
+  <code>$upstream_http_NAME</code> there is a header of the auth answer. The variable
+  can then be used in <code>proxy_set_header</code>, <code>add_header</code>, <code>fastcgi_param</code>,
+  <code>return</code> and <code>log.format</code>, and by handlers as <code>$c-&gt;var("name")</code>.</li>
+<li><strong><code>internal = on</code></strong> keeps a location for subrequests and internal
+  redirects (<code>rewrite ... last</code>, a <code>try_files</code> fallback). A request from
+  outside gets 404.</li>
+<li><strong>Order:</strong> <code>auth_request</code> runs after <code>allow</code>/<code>deny</code>, the client
+  certificate rules and <code>auth_basic</code> (all must pass), and before rate
+  limits and rewrites.</li>
+<li><strong>Inheritance:</strong> it is inherited by nested locations and from a vhost;
+  <code>auth_request = off</code> turns it off.</li>
+<li><strong>Caching:</strong> to cache auth answers, use <code>proxy_cache</code> in the auth
+  location with a <code>proxy_cache_key</code> that includes the credentials
+  (<code>$http_authorization</code>, <code>$cookie_session</code>). The default key is the
+  request URI, which would share one user's answer with everyone.</li>
+</ul>
+
+            <h3 id="single-sign-on-with-oauth2-proxy">Single sign-on with oauth2-proxy</h3>
+<pre><code><span class="keyword">[location /oauth2/]</span>                    <span class="comment"># the proxy&#x27;s own pages (sign in, callback)</span>
+<span class="func">proxy_pass</span> = http://127.0.0.1:4180
+<span class="func">proxy_set_header</span> = Host <span class="sigil">$host</span>
+
+<span class="keyword">[location = /oauth2/auth]</span>
+<span class="func">internal</span> = on
+<span class="func">proxy_pass</span> = http://127.0.0.1:4180
+<span class="func">proxy_set_header</span> = Host <span class="sigil">$host</span>
+<span class="func">proxy_set_header</span> = X-Original-URI <span class="sigil">$request_uri</span>
+
+<span class="keyword">[location /]</span>
+<span class="func">auth_request</span> = /oauth2/auth
+<span class="func">auth_request_set</span> = <span class="sigil">$user</span> <span class="sigil">$upstream_http_x_auth_request_user</span>
+<span class="func">auth_request_set</span> = <span class="sigil">$email</span> <span class="sigil">$upstream_http_x_auth_request_email</span>
+<span class="func">proxy_pass</span> = http://127.0.0.1:8080
+<span class="func">proxy_set_header</span> = X-User <span class="sigil">$user</span>
+<span class="func">proxy_set_header</span> = X-Email <span class="sigil">$email</span></code></pre>
+            <p>A 401 from the check reaches the browser. To send people to the sign-in page instead, let the auth endpoint answer with a redirect page of its own, or have your application redirect on a missing <code>X-User</code>.</p>
+
+            <h3 id="an-api-key-check-written-in-strada">An API-key check written in Strada</h3>
+<pre><code><span class="comment"># keycheck.strada: the auth endpoint, as a library</span>
+<span class="keyword">func</span> <span class="func">cannoli_dispatch</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">str</span> {
+    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$key</span> = <span class="sigil">$c</span>-&gt;<span class="func">header</span>(<span class="string">&quot;X-Api-Key&quot;</span>);
+    <span class="keyword">if</span> (<span class="sigil">$key</span> eq <span class="string">&quot;&quot;</span>) {
+        <span class="sigil">$c</span>-&gt;<span class="func">status</span>(<span class="number">401</span>);
+        <span class="sigil">$c</span>-&gt;<span class="func">set_header</span>(<span class="string">&quot;WWW-Authenticate&quot;</span>, <span class="string">&quot;ApiKey realm=\&quot;api\&quot;&quot;</span>);
+        <span class="sigil">$c</span>-&gt;<span class="func">render_text</span>(<span class="string">&quot;&quot;</span>);
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">done</span>();
+    }
+    <span class="keyword">if</span> (<span class="sigil">$key</span> ne <span class="string">&quot;k-123&quot;</span>) {                       <span class="comment"># look it up in a database here</span>
+        <span class="sigil">$c</span>-&gt;<span class="func">status</span>(<span class="number">403</span>);
+        <span class="sigil">$c</span>-&gt;<span class="func">render_text</span>(<span class="string">&quot;&quot;</span>);
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">done</span>();
+    }
+    <span class="sigil">$c</span>-&gt;<span class="func">status</span>(<span class="number">204</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">set_header</span>(<span class="string">&quot;X-Client&quot;</span>, <span class="string">&quot;acme&quot;</span>);          <span class="comment"># becomes $client below</span>
+    <span class="sigil">$c</span>-&gt;<span class="func">render_text</span>(<span class="string">&quot;&quot;</span>);
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">done</span>();
+}</code></pre>
+<pre><code><span class="keyword">[location = /_keycheck]</span>
+<span class="func">internal</span> = on
+<span class="func">library</span> = /srv/app/keycheck.strada
+
+<span class="keyword">[location /api/]</span>
+<span class="func">auth_request</span> = /_keycheck
+<span class="func">auth_request_set</span> = <span class="sigil">$client</span> <span class="sigil">$upstream_http_x_client</span>
+<span class="func">proxy_pass</span> = http://api
+<span class="func">proxy_set_header</span> = X-Client <span class="sigil">$client</span></code></pre>
+
+            <h2 id="rate-and-connection-limits">Rate and connection limits</h2>
+<pre><code><span class="keyword">[server]</span>
+<span class="func">max_connections_per_ip</span> = 50<span class="comment">          # concurrent connections from one address (429 above)</span>
+<span class="func">rate_limit</span> = 100<span class="comment">                     # requests per window per address (429 with Retry-After)</span>
+<span class="func">rate_limit_window</span> = 10
+
+<span class="keyword">[limit_req_zone login]</span>
+<span class="func">rate</span> = 5r/m
+
+<span class="keyword">[location = /login]</span>
+<span class="func">limit_req</span> = zone=login burst=5 nodelay
+<span class="func">limit_req_status</span> = 429</code></pre>
+            <p>All limits are counted across workers in shared memory. Trusted proxies are exempt from the per-address limits, and the address behind them is what counts.</p>
+
+            <h2 id="always-on">Always on</h2>
+            <ul>
+                <li><strong>Strict parsing.</strong> Malformed or ambiguous requests (whitespace before a colon, bare CR or LF, obsolete line folding, <code>Transfer-Encoding</code> with <code>Content-Length</code>, duplicate <code>Host</code>, bad chunk sizes) get 400, so request smuggling through a proxy in front does not work.</li>
+                <li><strong>Timeouts</strong> on every read and write (<code>header_timeout</code>, <code>timeout</code>, <code>body_min_rate</code>, <code>write_timeout</code>): slow or silent clients cannot hold workers.</li>
+                <li><strong>Limits</strong> on header size (431) and body size (413).</li>
+                <li><strong>Normalised paths</strong>: <code>..</code>, <code>.</code>, repeated slashes and escaped letters are resolved before matching, so a rule for <code>/admin/</code> also covers <code>/%61dmin/</code> and <code>//admin/</code>.</li>
+                <li><strong>Escaped logs</strong>: client-supplied values in the access log cannot forge log lines.</li>
+                <li><strong>No details in error pages</strong>: a handler that dies gives a plain 500; the details go to the error log.</li>
+                <li><strong>Privilege drop</strong>: started as root with <code>server.user</code>, Cannoli binds its ports and reads its keys first, then the master and every worker switch user. CGI scripts never run as root.</li>
+                <li><strong>Admin endpoint</strong> access is decided by the real connection address, never by forwarded headers.</li>
+            </ul>
+
+            <div class="page-nav">
+                <a href="fastcgi-cgi.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">FastCGI & CGI</span>
+                </a>
+                <a href="protocols.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">TLS, HTTP/2 & HTTP/3</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

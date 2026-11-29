@@ -1,0 +1,151 @@
+            <h1>Cannoli <span>Web Server &amp; Framework</span></h1>
+            <p class="subtitle">A preforking HTTP server and application framework written in Strada: run your application, serve and proxy like nginx, and speak HTTP/1.1, HTTP/2 and HTTP/3.</p>
+
+            <p style="margin-bottom: 2rem;">
+                <a href="https://github.com/strada-lang/cannoli" style="display: inline-flex; align-items: center; gap: 0.5rem; background: var(--panel-2); color: var(--text); border: 1px solid var(--border-strong); padding: 0.5rem 1rem; border-radius: 8px; text-decoration: none; font-weight: 500;">
+                    <span>📦</span> Cannoli on GitHub
+                </a>
+            </p>
+
+            <p>Cannoli is two things in one binary:</p>
+            <ul>
+                <li><strong>A framework</strong> for writing web applications in Strada: routes, a request object, JSON, forms and uploads, cookies and sessions, templates, validation, middleware, streaming responses and WebSockets.</li>
+                <li><strong>A web server</strong> configured much like nginx: virtual hosts, locations, access rules and authentication, rewrites, static files, reverse proxying with load balancing and health checks, caching, FastCGI (to PHP-FPM and others), CGI scripts and TCP/UDP stream proxying.</li>
+            </ul>
+            <p>The two meet in one request pipeline. The configuration file decides what happens to a request first, and whatever it does not answer goes to your application.</p>
+
+            <div class="card-grid">
+                <div class="card">
+                    <h4>Write an application</h4>
+                    <p>Routes with named parameters, the <code>$c</code> request object, JSON, sessions, templates, validation, middleware. <a href="applications.html">Writing Applications &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>Load a library</h4>
+                    <p>Drop a handler into the stock server: compiled (<code>.so</code>), interpreted (<code>.strada</code>, with reload), or Perl. <a href="libraries.html">Handler Libraries &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>Configure like nginx</h4>
+                    <p>Vhosts, nested locations, rewrites, <code>try_files</code>, maps, variables. <a href="routing.html">Virtual Hosts &amp; Locations &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>Proxy and cache</h4>
+                    <p>Upstreams with round robin, least connections or IP hash, health checks, TLS to backends, WebSocket tunnels, a file cache. <a href="proxy.html">Proxying &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>Authentication</h4>
+                    <p>Basic auth, TLS client certificates, and <code>auth_request</code> for SSO, OAuth or JWT services. <a href="security.html">Authentication &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>Modern protocols</h4>
+                    <p>TLS with per-site certificates (SNI) and OCSP stapling, HTTP/2, HTTP/3 over QUIC. <a href="protocols.html">TLS, HTTP/2 &amp; HTTP/3 &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>FastCGI and CGI</h4>
+                    <p>Send PHP to PHP-FPM, run CGI scripts, or run your application under Apache as FastCGI or CGI. <a href="fastcgi-cgi.html">FastCGI &amp; CGI &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>Run it in production</h4>
+                    <p>Privilege drop, zero-downtime reload, systemd, health checks, Prometheus metrics, log rotation, a stuck-worker watchdog. <a href="deployment.html">Deployment &rarr;</a></p>
+                </div>
+            </div>
+
+            <h2>Three ways to use it</h2>
+
+            <h3>1. An application with its routes compiled in</h3>
+<pre lang="strada">
+func hello(scalar $c) hash {
+    $c->render_json({"hello" => $c->param("name")});
+    return $c->build_response();
+}
+
+func main() int {
+    my scalar $app = Cannoli::App::new();
+    Cannoli::App::get_c($app, "/hello", \&hello);
+    return Cannoli::App::run($app);          # port 8080, 5 workers
+}
+</pre>
+
+            <h3>2. The stock server with a handler library</h3>
+<pre lang="strada">
+# app.strada
+func cannoli_dispatch(scalar $c) str {
+    if ($c->path() eq "/hello") {
+        $c->render_json({"hello" => $c->param("name")});
+        return $c->done();
+    }
+    return "";                               # not ours
+}
+</pre>
+<pre lang="sh">
+cannoli --library app.strada --dev           # interpreted, reloads when you save
+strada --shared app.strada -o app.so         # or compile it
+cannoli --library app.so -w 8
+</pre>
+
+            <h3>3. A configured server, with or without an application</h3>
+<pre lang="ini">
+[server]
+port = 80
+loop_workers = true
+http2 = on
+
+[ssl]
+enabled = 1
+cert = /etc/letsencrypt/live/example.com/fullchain.pem
+key = /etc/letsencrypt/live/example.com/privkey.pem
+
+[upstream api]
+server = 10.0.0.1:8080
+server = 10.0.0.2:8080
+least_conn
+
+[location /api/]
+proxy_pass = http://api
+
+[location /]
+root = /srv/www
+try_files = $uri $uri/index.html /index.html
+</pre>
+<pre lang="sh">
+cannoli -c /etc/cannoli/cannoli.conf
+</pre>
+
+            <h2>How it is built</h2>
+
+<pre lang="text">
+                       ┌───────────────────────────┐
+                       │       master process      │  binds ports, loads certificates,
+                       │  (supervises, reloads)    │  drops privileges, respawns
+                       └─────────────┬─────────────┘
+          ┌──────────────┬───────────┼────────────┬───────────────┐
+   ┌──────┴─────┐ ┌──────┴─────┐ ┌───┴────────┐ ┌─┴────────────┐ ┌┴──────────────┐
+   │  worker 1  │ │  worker N  │ │ [quic]     │ │ [stream]     │ │ ticker        │
+   │ HTTP/1.1,  │ │            │ │ HTTP/3     │ │ TCP/UDP      │ │ cannoli_tick()│
+   │ HTTP/2,TLS │ │            │ │ over UDP   │ │ proxy        │ │ background    │
+   └────────────┘ └────────────┘ └────────────┘ └──────────────┘ └───────────────┘
+          shared-memory scoreboard: metrics, rate limits, upstream health
+</pre>
+
+            <ul>
+                <li><strong>Preforking.</strong> Each worker is a separate process. A crash, a leak or a slow handler affects one worker, and the master replaces it. Workers recycle after <code>max_requests</code>.</li>
+                <li><strong>Two kinds of worker.</strong> <em>Classic</em> workers (the default) serve one connection at a time, which suits handlers that block (database drivers, Perl). <em>Loop</em> workers (<code>loop_workers = true</code>) run thousands of connections each as green tasks in an event loop, which suits WebSockets, slow clients and proxying.</li>
+                <li><strong>Shared state without locks.</strong> Counters, per-client limits, rate-limit buckets and upstream health live in one shared-memory scoreboard that every process updates atomically.</li>
+                <li><strong>Reload without downtime.</strong> <code>SIGHUP</code> validates the new configuration, starts a fresh generation of workers, and lets the old one finish its requests.</li>
+            </ul>
+
+            <h2>What a request goes through</h2>
+
+            <p>Every request, whatever the protocol, passes the same steps. <a href="routing.html#dispatch">The full order</a> is on the routing page.</p>
+<pre lang="text">
+request ─▶ health check ─▶ client limits ─▶ client certificate ─▶ admin endpoint
+        ─▶ vhost + location: access rules, auth, limits, rewrites,
+                             return │ proxy │ FastCGI │ CGI │ library │ files
+        ─▶ prefix libraries ─▶ libraries ─▶ your routes ─▶ 404
+</pre>
+
+            <h2>Where to go next</h2>
+            <ul>
+                <li><a href="getting-started.html">Getting Started</a>: build Cannoli and run your first application.</li>
+                <li><a href="configuration.html">Configuration File</a>: the file format and every server setting.</li>
+                <li><a href="reference.html">Reference</a>: command-line options, all directives, variables and <code>$c</code> methods on one page.</li>
+            </ul>

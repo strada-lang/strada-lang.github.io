@@ -1,0 +1,139 @@
+            <h1>Handler <span>Libraries</span></h1>
+            <p class="subtitle">Load application code into the stock <code>cannoli</code> server: compiled <code>.so</code> files, interpreted <code>.strada</code> files that reload when you save, or Perl.</p>
+
+            <p>A handler library is the quickest way to run an application. There is no <code>main</code> and no build of Cannoli: write a Strada file with a <code>cannoli_dispatch</code> function and point the server at it.</p>
+
+            <h2>A library</h2>
+<pre lang="strada">
+# shop.strada
+my str $g_greeting = "Hello";
+my int $g_served = 0;
+
+func cannoli_init(str $options) int {
+    # what follows the file name: --library "shop.strada:greeting=Ciao"
+    if (index($options, "greeting=") >= 0) {
+        $g_greeting = substr($options, index($options, "greeting=") + 9, length($options));
+    }
+    return 1;                                   # 0 stops the server from starting
+}
+
+func cannoli_dispatch(scalar $c) str {
+    my str $p = $c->path();
+    if ($p eq "/") {
+        $c->render_html("<h1>" . $c->html_escape($g_greeting . ", " . $c->param("name")) . "</h1>");
+        return $c->done();
+    }
+    if ($p eq "/api/items" && $c->is_get()) {
+        $c->render_json({"items" => ["tea", "cake"], "served" => $g_served});
+        return $c->done();
+    }
+    if ($p eq "/api/items" && $c->is_post()) {
+        $c->status(201);
+        $c->render_json({"added" => $c->param("item")});
+        return $c->done();
+    }
+    return "";                                  # not ours: the next library, the router, or 404
+}
+
+func cannoli_after_request(scalar $c, int $elapsed_ms) void {
+    $g_served = $g_served + 1;
+}
+</pre>
+<pre lang="sh">
+cannoli --library shop.strada --dev                      # interpreted; edit and reload the page
+cannoli --library "shop.strada:greeting=Ciao"            # options for cannoli_init
+strada --shared shop.strada -o shop.so                   # the same file, compiled
+cannoli --library shop.so -w 8
+</pre>
+
+            <h2>The interface</h2>
+            <table>
+                <thead><tr><th>Export</th><th>Called</th></tr></thead>
+                <tbody>
+                    <tr><td><code>cannoli_dispatch($c)</code> &rarr; <code>str</code></td><td>For each request. Build the response on <code>$c</code> and return <code>$c->done()</code>, or return <code>""</code> to decline</td></tr>
+                    <tr><td><code>cannoli_init($options)</code> &rarr; <code>int</code> (optional)</td><td>Once at startup, in the master, before the privilege drop. Returning 0 stops the server</td></tr>
+                    <tr><td><code>cannoli_after_request($c, $elapsed_ms)</code> (optional)</td><td>After the response has been sent: metrics, audit logs</td></tr>
+                    <tr><td><code>cannoli_worker_exit()</code> (optional)</td><td>When a worker exits (recycled, reloaded, stopped): close connections, flush buffers</td></tr>
+                    <tr><td><code>cannoli_tick()</code> (optional)</td><td>Every <code>server.tick_interval</code> seconds in a separate ticker process: background jobs</td></tr>
+                </tbody>
+            </table>
+            <p>How the response is chosen when <code>cannoli_dispatch</code> returns a non-empty string:</p>
+            <ol>
+                <li>If the handler set anything on <code>$c</code> (status, headers, a body, a redirect, a cookie, a stream, a WebSocket), <code>$c</code> is the response.</li>
+                <li>Otherwise the returned string is the body: JSON when it starts with <code>{</code> or <code>[</code>, plain text otherwise. So a quick handler can simply <code>return "{\"ok\":1}";</code>.</li>
+            </ol>
+            <p>A returned string is never searched for instructions and never served as HTML because it starts with <code>&lt;</code>. A library that fails to load, or whose <code>cannoli_init</code> returns 0, stops the server from starting, so a broken deploy is noticed at once.</p>
+
+            <h2>Several libraries, and mounting under a prefix</h2>
+<pre lang="sh">
+cannoli -l ./auth.so,./shop.so,./blog.strada      # tried in order; the first that answers wins
+</pre>
+<pre lang="ini">
+[app]
+library = /srv/app/shop.so, /srv/app/blog.strada
+
+[library]                       # mounted under a prefix: $c->path_info() is the rest of the path
+/api = /srv/app/api.so
+/admin = /srv/app/admin.strada:reload=1
+
+[location /reports/]            # behind a location's access rules
+allow = 10.0.0.0/8
+deny = all
+library = /srv/app/reports.so
+</pre>
+            <p>The order is: <code>[library]</code> mounts, then <code>[app] library</code> in order, then the application's own routes (if it is a program), then 404. A <code>library =</code> in a <a href="routing.html">location</a> runs when that location is chosen, after its access rules, authentication and limits.</p>
+
+            <h2>Interpreted libraries</h2>
+            <p>A <code>.strada</code> file is run by the Strada bytecode VM that is linked into the server. Cannoli itself is always compiled; only your code is interpreted. The same file compiles unchanged when you want the speed.</p>
+            <table>
+                <thead><tr><th>Option (after <code>file.strada:</code>)</th><th>Meaning</th></tr></thead>
+                <tbody>
+                    <tr><td><code>reload=1</code> / <code>reload=0</code></td><td>Read the file again when it changes (checked once a second). On by default with <code>--dev</code>. A version that fails to load is logged and the last good one keeps serving</td></tr>
+                    <tr><td><code>lib=DIR</code></td><td>A directory for the script's own <code>use</code> (repeatable). The script's directory is searched too</td></tr>
+                </tbody>
+            </table>
+            <p>Things to know:</p>
+            <ul>
+                <li><strong>Use <code>$c</code>'s methods.</strong> Interpreted code cannot read the object's internal fields or call Cannoli's package functions (<code>Cannoli::Response::...</code>); everything it needs is a method, such as <code>$c->html_escape()</code>.</li>
+                <li><strong>One VM per worker.</strong> Put helper functions in a package of their own. File-level <code>my</code> variables are per worker and reset when the file reloads.</li>
+                <li><strong>One interpreted handler at a time per worker.</strong> That is how classic workers run anyway. In loop workers, a handler that waits inside the VM (a slow stream, a WebSocket) makes the worker's other interpreted requests wait. Use classic workers, or compile, for long-lived connections.</li>
+                <li><strong>Speed.</strong> A simple text route ran at about 86% of the compiled library's throughput; code that computes more is further behind. Each worker uses about 13 MB more memory.</li>
+                <li><strong>Modules with inline C</strong> (<code>__C__</code> blocks, such as Strada's <code>JSON</code>) work: the VM compiles those blocks with <code>gcc</code> the first time and caches them under <code>~/.cache/strada/cblocks</code>.</li>
+            </ul>
+
+            <h2>Perl handlers</h2>
+            <p><code>lib/perl</code> embeds a Perl interpreter (<code>cd lib/perl &amp;&amp; make</code>):</p>
+<pre lang="sh">
+cannoli --library "./lib/perl/cannoli_perl.so:script=app.pl;handler=MyApp::handle"
+</pre>
+<pre lang="text">
+package MyApp;
+sub handle {
+    my ($c) = @_;
+    return $c->render_json({ hello => $c->param('name') }) if $c->path eq '/api/hello';
+    return;                                  # declined
+}
+sub child_init { }                           # optional: once in each worker (connect to the database here)
+1;
+</pre>
+
+            <h2>Background jobs: the ticker</h2>
+<pre lang="strada">
+func cannoli_tick() void {
+    # runs every server.tick_interval seconds, in its own process
+    # (purge expired rows, send queued mail, refresh a cache, ...)
+}
+</pre>
+            <p>A library that exports <code>cannoli_tick</code> gets one extra process that calls it. It is respawned if it dies, recycled after <code>tick_max</code> ticks, and stopped with <code>cannoli_worker_exit()</code> on shutdown. A tick that throws is logged and the next one runs on time. <code>tickers = N</code> runs N of them. <code>server.http = false</code> makes a server with tickers only, for example a job queue's workers on another machine.</p>
+
+            <h2>When to use what</h2>
+            <table>
+                <thead><tr><th></th><th>Interpreted library</th><th>Compiled library</th><th>Application program</th></tr></thead>
+                <tbody>
+                    <tr><td>Build step</td><td>none</td><td><code>strada --shared</code></td><td><code>build_test.sh</code> (compiles Cannoli with it)</td></tr>
+                    <tr><td>Reload on save</td><td>yes</td><td>restart / SIGHUP</td><td>restart</td></tr>
+                    <tr><td>Speed</td><td>good</td><td>full</td><td>full</td></tr>
+                    <tr><td>Routing</td><td>your own <code>if</code>s on <code>$c->path()</code></td><td>same</td><td><code>Cannoli::App</code> routes, middleware</td></tr>
+                    <tr><td>Best for</td><td>development, small sites, admin tools</td><td>production libraries</td><td>larger applications</td></tr>
+                </tbody>
+            </table>

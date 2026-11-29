@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virtual Hosts &amp; Locations - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html" class="active">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / Virtual Hosts &amp; Locations
+            </div>
+
+<h1>Virtual Hosts &amp; <span>Locations</span></h1>
+            <p class="subtitle">How a request finds its handler: the dispatch order, vhost selection, the location search (with nesting), and what runs inside a location.</p>
+
+            <p>The configuration file can decide what happens to a request before your application sees it, the way nginx does. A <code>[location]</code> matches a path; a <code>[vhost]</code> matches a host name. A location can answer the request itself (a file, a redirect, a proxied backend), or only apply rules (addresses, passwords, rate limits, headers) and let the request continue to the application. Nothing of this runs unless the file has such sections.</p>
+
+<pre><code><span class="keyword">[vhost example.com www.example.com]</span>
+<span class="func">default</span> = 1
+<span class="func">add_header</span> = Strict-Transport-Security max-age=31536000
+
+<span class="keyword">[location /]</span>
+<span class="func">host</span> = example.com
+<span class="func">root</span> = /srv/example/public
+<span class="func">try_files</span> = <span class="sigil">$uri</span> <span class="sigil">$uri</span>/index.html =404
+
+<span class="keyword">[location /api/]</span>
+<span class="func">host</span> = example.com
+<span class="func">proxy_pass</span> = http://api<span class="comment">                     # another server ([upstream api])</span>
+
+<span class="keyword">[location = /old-page]</span>
+<span class="func">return</span> = 301 /new-page
+
+<span class="keyword">[location ~* \.(png|jpe?g|gif|svg|webp)$]</span>
+<span class="func">root</span> = /srv/example/public
+<span class="func">expires</span> = 30d</code></pre>
+
+            <h2 id="dispatch">How a request is dispatched</h2>
+<p>Each request goes through the same steps, in this order. The first step
+that produces a response ends the request; everything after it is skipped.</p>
+<pre><code> request
+   │
+   ├─ 1. health check        server.health_path            → 200 JSON
+   ├─ 2. client rate limit   server.rate_limit             → 429
+   ├─ 3. client certificate  ssl.verify_client = on        → 400 without a verified one
+   │     admin endpoint      [admin]                       → status / metrics
+   ├─ 4. vhost + location    [vhost], [location]
+   │      ├─ internal (outside requests)                   → 404
+   │      ├─ allow / deny                                  → 403
+   │      ├─ client certificate rules                      → 403
+   │      ├─ auth_basic                                    → 401
+   │      ├─ auth_request (a subrequest decides)           → 401 / 403 / 500
+   │      ├─ client_max_body_size                          → 413
+   │      ├─ limit_req                                     → 503 (or limit_req_status)
+   │      ├─ rewrite             → redirect, or search the locations again
+   │      ├─ return                                        → that response
+   │      ├─ try_files guard (before proxy_pass / fastcgi_pass)
+   │      └─ handler: proxy_pass │ fastcgi_pass │ library │ cgi │ root/alias
+   │         (no handler: the request goes on, possibly rewritten)
+   ├─ 5. prefix libraries    [library] /prefix = lib.so
+   ├─ 6. libraries           [app] library = a.so, b.strada   (in order; the first that answers)
+   ├─ 7. the router          the application&#x27;s own routes, or --static / [static] root
+   └─ 8. 404
+   │
+   └─ on the way out: the location&#x27;s add_header and compress, the
+      [headers] defaults, Date, X-Request-Id, Server</code></pre>
+<p>Steps 4.x only exist when the file has <code>[vhost]</code> or <code>[location]</code>
+sections. Without them a request goes from step 3 straight to the
+libraries and the router. A location that matches but has no handler
+(only access rules, headers, limits, or rewrites) applies those and lets
+the request through to steps 5 to 7. So <code>[location /admin/]</code> with
+<code>allow</code>/<code>deny</code> and <code>auth_basic</code> protects the application's own <code>/admin/</code>
+pages without serving anything itself.</p>
+<p><code>add_header</code> (and <code>compress</code>) of the location that matched apply to every
+response the request gets: one the location produced, an error page (403,
+401, 429, ...), or one from the application.</p>
+
+            <h2 id="vhost-selection">Choosing the vhost</h2>
+<p>The <code>Host</code> header (without its port, lowercased) picks the vhost. Names
+come from the section's argument and from <code>names =</code>:</p>
+<ol>
+<li>a vhost that lists the host name exactly;</li>
+<li>otherwise the first vhost (in file order) with a matching wildcard or
+   regex name: <code>*.example.com</code> (any subdomain), <code>.example.com</code> (the domain
+   and any subdomain), <code>~^api\d+\.example\.com$</code> (a regex);</li>
+<li>otherwise the vhost marked <code>default = 1</code>;</li>
+<li>otherwise <strong>no vhost</strong>: the request is matched against the global
+   locations only (the ones without <code>host =</code>).</li>
+</ol>
+<p>Unlike nginx there is no implicit "first server block" fallback. Mark
+one vhost <code>default = 1</code> to get that behaviour. Over TLS the same names
+pick the vhost's certificate (SNI), for HTTP/1.1, HTTP/2 and HTTP/3.</p>
+
+            <h2 id="location-search">Choosing the location</h2>
+<p>A location is written <code>[location MODIFIER PATTERN]</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Form</th>
+<th>Matches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[location /prefix/]</code></td>
+<td>paths starting with <code>/prefix/</code></td>
+</tr>
+<tr>
+<td><code>[location = /exact]</code></td>
+<td>exactly <code>/exact</code></td>
+</tr>
+<tr>
+<td><code>[location ^~ /prefix/]</code></td>
+<td>paths starting with <code>/prefix/</code>; when it is the longest prefix, regexes are not tried</td>
+</tr>
+<tr>
+<td><code>[location ~ REGEX]</code></td>
+<td>paths matching the regex (case-sensitive)</td>
+</tr>
+<tr>
+<td><code>[location ~* REGEX]</code></td>
+<td>paths matching the regex, case-insensitively</td>
+</tr>
+</tbody>
+</table>
+<p>Matching is done on the normalised path, without the query string.
+Escapes of unreserved characters are decoded, <code>.</code> and <code>..</code> resolved, and
+repeated slashes merged, so <code>/a/./b</code>, <code>/a//b</code> and <code>/%61/b</code> are all <code>/a/b</code>.</p>
+<p>The search, as in nginx:</p>
+<ol>
+<li>An exact (<code>=</code>) location that equals the path wins at once.</li>
+<li>Otherwise the <strong>longest matching prefix</strong> is remembered.</li>
+<li>If that prefix has nested locations, they are searched the same way
+   (<a href="routing.html#nested">more</a>).</li>
+<li>If the longest prefix is <code>^~</code>, it wins.</li>
+<li>Otherwise the <strong>regex locations are tried in file order</strong>, and the
+   first that matches wins.</li>
+<li>Otherwise the remembered longest prefix wins (or no location at all).</li>
+</ol>
+<p>With vhosts there are two sets of locations: the vhost's own (those with
+<code>host = NAME</code>, plus the vhost's catch-all, see <a href="routing.html#vhosts">the details</a>) and the global ones
+(no <code>host =</code>):</p>
+<ul>
+<li>the <strong>vhost's own locations are searched first</strong>, and if one of them
+  matches, it is used, even when a global location would be a longer
+  prefix;</li>
+<li>otherwise the <strong>global locations</strong> are searched. One found this way
+  still inherits the vhost's access rules, auth, limits, headers, <code>root</code>
+  and <code>index</code> (unless it sets its own);</li>
+<li>if neither matches, the vhost's catch-all applies.</li>
+</ul>
+<p>Worked example (each result below was checked against a running server):</p>
+<pre><code><span class="keyword">[location /]</span>
+<span class="func">add_header</span> = X-Loc root
+<span class="keyword">[location /img/]</span>
+<span class="func">root</span> = /srv/www
+<span class="keyword">[location ~* \.(png|jpg)$]</span>
+<span class="func">return</span> = 200 regex-image
+<span class="keyword">[location ^~ /assets/]</span>
+<span class="func">return</span> = 200 assets
+<span class="keyword">[location ~ \.css$]</span>
+<span class="func">return</span> = 200 css
+<span class="keyword">[location = /exact]</span>
+<span class="func">return</span> = 200 exact
+<span class="keyword">[location /exact]</span>
+<span class="func">return</span> = 200 exact-prefix
+
+<span class="keyword">[vhost site.test]</span>
+<span class="func">add_header</span> = X-Vhost site
+<span class="keyword">[location /a/]</span>
+<span class="func">host</span> = site.test
+<span class="func">return</span> = 200 site-a
+<span class="keyword">[location /a/b/]</span>
+<span class="func">return</span> = 200 global-ab</code></pre>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Location</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/img/a.png</code></td>
+<td><code>~* \.(png|jpg)$</code></td>
+<td><code>/img/</code> is the longest prefix, but a regex matches and regexes win over plain prefixes</td>
+</tr>
+<tr>
+<td><code>/assets/x.css</code></td>
+<td><code>^~ /assets/</code></td>
+<td><code>^~</code> stops the regex search, so <code>~ \.css$</code> is never tried</td>
+</tr>
+<tr>
+<td><code>/other/x.css</code></td>
+<td><code>~ \.css$</code></td>
+<td>longest prefix is <code>/</code>, then the regex matches</td>
+</tr>
+<tr>
+<td><code>/exact</code></td>
+<td><code>= /exact</code></td>
+<td>exact match wins outright</td>
+</tr>
+<tr>
+<td><code>/exactly</code></td>
+<td><code>/exact</code></td>
+<td>the exact location only matches <code>/exact</code> itself</td>
+</tr>
+<tr>
+<td><code>/hello</code></td>
+<td><code>/</code></td>
+<td>only the root prefix matches; no handler, so the application answers, with <code>X-Loc: root</code> added</td>
+</tr>
+<tr>
+<td><code>/a/b/c</code>, Host <code>site.test</code></td>
+<td><code>/a/</code> (site.test)</td>
+<td>the vhost's own location is used before the longer global <code>/a/b/</code></td>
+</tr>
+<tr>
+<td><code>/a/b/c</code>, Host <code>other.test</code></td>
+<td><code>/a/b/</code></td>
+<td>no vhost matches and there is no <code>default = 1</code>, so only global locations count</td>
+</tr>
+</tbody>
+</table>
+
+            <h2 id="nested">Nested locations</h2>
+<p>nginx's <code>location</code> inside a <code>location</code> is written by naming the outer
+location(s), separated by <code>&gt;</code>:</p>
+<pre><code><span class="keyword">[location /api/]</span>
+<span class="func">allow</span> = 10.0.0.0/8
+<span class="func">deny</span> = all
+<span class="func">add_header</span> = X-Api 1
+
+<span class="keyword">[location /api/ &gt; /api/admin/]</span>
+<span class="func">auth_basic</span> = Admin
+<span class="func">auth_basic_user_file</span> = /etc/cannoli/htpasswd
+
+<span class="keyword">[location /api/ &gt; /api/admin/ &gt; = /api/admin/ping]</span>
+<span class="func">auth_basic</span> = off<span class="comment">                       # monitoring needs no password</span>
+
+<span class="keyword">[location /api/ &gt; ~ \.json$]</span>
+<span class="func">add_header</span> = Content-Type application/json</code></pre>
+<ul>
+<li>The outer location must appear earlier in the file. Name it as it was
+  written, except that <code>^~</code> may be left out (<code>[location /static/ &gt; ...]</code>
+  for <code>[location ^~ /static/]</code>).</li>
+<li>When an outer location is the longest prefix, its nested locations are
+  searched (exact, longest nested prefix, then nested regexes) <strong>before
+  the regexes at the outer level</strong>. So <code>/api/list.json</code> uses
+  <code>/api/ &gt; ~ \.json$</code> even if a top-level <code>[location ~ \.json$]</code> exists.</li>
+<li>A nested location <strong>inherits</strong> the outer one's <code>allow</code>/<code>deny</code>, auth,
+  <code>limit_req</code>, <code>add_header</code>, <code>root</code> and <code>index</code>. Setting one of these in
+  the nested location replaces it; <code>auth_basic = off</code> removes inherited
+  authentication. Handlers (<code>proxy_pass</code>, <code>return</code>, <code>library</code>, ...) are
+  not inherited.</li>
+<li>Nested locations go wherever the outer one goes. Put <code>host =</code> on the
+  outermost location only.</li>
+<li>A nested prefix (or exact) location must lie inside the outer prefix,
+  and nothing can be nested in an exact (<code>=</code>) location. Both are
+  configuration errors.</li>
+<li><strong>A pitfall, as in nginx:</strong> a regex nested in <code>/api/</code> also covers
+  <code>/api/admin/x.json</code>, ahead of <code>/api/admin/</code>'s settings, so that request
+  is <em>not</em> asked for the admin password. Nest the regex inside
+  <code>/api/admin/</code> too, or put the auth on <code>/api/</code>.</li>
+</ul>
+
+            <h2 id="inside">Inside the location</h2>
+<p>Once a location is chosen, its directives run in this order:</p>
+<ol>
+<li><strong><code>internal = on</code></strong>: a request from outside gets 404 (subrequests
+   and internal redirects pass).</li>
+<li><strong><code>allow</code> / <code>deny</code></strong> in order, first match wins (<code>deny = all</code> at the
+   end). No match allows. On failure: 403.</li>
+<li><strong><code>require_client_cert</code></strong>, <strong><code>client_cert_subject</code></strong>,
+   <strong><code>client_cert_issuer</code></strong> (<a href="security.html#client-certs">more</a>): 403 without a matching verified
+   client certificate.</li>
+<li><strong><code>auth_basic</code></strong> against <code>auth_basic_user_file</code>. On failure: 401 with
+   <code>WWW-Authenticate</code>. The user is <code>$remote_user</code>.</li>
+<li><strong><code>auth_request</code></strong> (<a href="security.html#auth-request">more</a>): the auth subrequest's answer allows the
+   request, or turns it into a 401, 403 or 500.</li>
+<li><strong><code>client_max_body_size</code></strong>: 413 when the body is larger.</li>
+<li><strong><code>limit_req</code></strong> (each one listed): over the burst, 503 (or
+   <code>limit_req_status</code>).</li>
+<li><strong><code>rewrite</code></strong>, in order. A rewrite to <code>http://...</code> / <code>https://...</code>, or
+   with <code>redirect</code> / <code>permanent</code>, answers with a 302 / 301. Otherwise the
+   path is replaced, and after the rewrites:</li>
+<li>no flag, or <code>last</code>: <strong>the vhost and location search starts again</strong>
+     with the new path, and the new location's checks run (steps 2–7
+     again);</li>
+<li><code>break</code>: rewriting stops and the request stays in this location
+     with the new path.</li>
+</ol>
+<p>The query string is kept, and appended to one in the replacement,
+   unless the replacement ends in <code>?</code>. At most 10 rounds of searching
+   again are allowed per request; a loop gives a 500.
+9. <strong><code>return</code></strong>: answers with that status. For 301, 302, 303, 307 and 308
+   the text is the <code>Location</code>. Variables work: <code>return = 301
+   https://$host$request_uri</code>.
+10. <strong><code>try_files</code></strong>, then the <strong>handler</strong>: <code>proxy_pass</code>, <code>fastcgi_pass</code>,
+   <code>library</code>, CGI scripts (<code>cgi = on</code>), or static files from <code>root</code> /
+   <code>alias</code>. With no handler the
+   request leaves the pipeline (step 5 of the overview).</p>
+<p>Note the difference from nginx: rewrites run <em>after</em> access, auth and
+rate limits, and a rewritten request is checked again in its new
+location.</p>
+<p><code>try_files</code> tries each value but the last as a file under <code>root</code> (or
+<code>alias</code>) and serves the first that exists. The last value is the
+fallback. <code>=404</code> (any status) answers with that status. A URI searches
+the locations again with it, keeping the query string:</p>
+<pre><code><span class="keyword">[location /]</span>
+<span class="func">root</span> = /srv/app/public
+<span class="func">try_files</span> = <span class="sigil">$uri</span> <span class="sigil">$uri</span>/index.html /index.html<span class="comment">     # single-page app</span></code></pre>
+<p>In front of <code>proxy_pass</code> / <code>fastcgi_pass</code>, <code>try_files</code> is a guard: the
+file must exist (<code>try_files = $uri =404</code> before handing <code>.php</code> files to
+PHP-FPM), and its name becomes <code>$uri</code>.</p>
+
+            <h2 id="vhosts">Virtual hosts</h2>
+<pre><code><span class="keyword">[vhost example.com www.example.com]</span>
+<span class="func">names</span> = *.example.org<span class="comment">            # more names (also &amp;quot;server_name&amp;quot;)</span>
+<span class="func">default</span> = 1<span class="comment">                      # for requests no other vhost names</span>
+<span class="func">cert</span> = /etc/ssl/example.pem<span class="comment">      # this vhost&#x27;s certificate (SNI)</span>
+<span class="func">key</span> = /etc/ssl/example.key
+<span class="func">ocsp_response</span> = /etc/ssl/example.ocsp.der
+<span class="func">add_header</span> = Strict-Transport-Security max-age=31536000
+<span class="func">allow</span> = 0.0.0.0/0</code></pre>
+<p>Besides <code>names</code>, <code>default</code>, <code>cert</code>, <code>key</code> and <code>ocsp_response</code>, a vhost
+takes any <code>[location]</code> directive (<a href="reference.html#directives">more</a>). Those form the vhost's
+<strong>catch-all</strong>, used for its requests when no location matches. They are
+also the defaults its locations inherit (<code>allow</code>/<code>deny</code>, auth,
+<code>limit_req</code>, <code>add_header</code>, <code>root</code>, <code>index</code>). A location belongs to a
+vhost with <code>host = NAME</code> (several names: several vhosts).</p>
+
+            <h2 id="recipes">Recipes</h2>
+
+            <h3 id="one-canonical-host-name">One canonical host name</h3>
+<pre><code><span class="keyword">[vhost www.example.com]</span>
+<span class="keyword">[location /]</span>
+<span class="func">host</span> = www.example.com
+<span class="func">return</span> = 301 https://example.com<span class="sigil">$request_uri</span>
+
+<span class="keyword">[vhost example.com]</span>
+<span class="func">default</span> = 1</code></pre>
+            <p>The redirect is a location of its own rather than a <code>return</code> on the vhost: a vhost's own directives are its catch-all, used only when no location matches, and a global <code>[location /]</code> matches everything.</p>
+
+            <h3 id="a-staging-site-office-addresses-only-and-a-password">A staging site: office addresses only, and a password</h3>
+<pre><code><span class="keyword">[vhost staging.example.com]</span>
+<span class="func">allow</span> = 192.168.1.0/24<span class="comment">              # only the office network ...</span>
+<span class="func">deny</span> = all
+<span class="func">auth_basic</span> = Staging<span class="comment">                # ... and only with a password</span>
+<span class="func">auth_basic_user_file</span> = /etc/cannoli/staging.htpasswd
+<span class="func">proxy_pass</span> = http://127.0.0.1:4000</code></pre>
+            <p>Address rules and passwords are checked one after the other and both must pass (nginx's <code>satisfy all</code>). Nested locations and the vhost's other locations inherit both.</p>
+
+            <h3 id="moved-urls">Moved URLs</h3>
+<pre><code><span class="keyword">[location /blog/]</span>
+<span class="func">rewrite</span> = ^/blog/(\d{4})/(\d\d)/(.*)$ /posts/$3?year=$1&amp;month=$2 permanent
+
+<span class="keyword">[location /v1/]</span>
+<span class="func">rewrite</span> = ^/v1/(.*)$ /api/$1 last<span class="comment">              # internally: the client never sees /api/</span>
+
+<span class="keyword">[location = /feed]</span>
+<span class="func">return</span> = 302 /posts/feed.xml</code></pre>
+
+            <h3 id="a-single-page-application-with-an-api">A single-page application with an API</h3>
+<pre><code><span class="keyword">[location /]</span>
+<span class="func">root</span> = /srv/spa/dist
+<span class="func">try_files</span> = <span class="sigil">$uri</span> /index.html<span class="comment">                   # client-side routes get the app shell</span>
+
+<span class="keyword">[location /api/]</span>
+<span class="func">proxy_pass</span> = http://127.0.0.1:3000<span class="comment">             # the backend</span>
+
+<span class="keyword">[location ~* \.(js|css|woff2)$]</span>
+<span class="func">root</span> = /srv/spa/dist
+<span class="func">expires</span> = 365d
+<span class="func">compress</span> = on</code></pre>
+
+            <h3 id="sending-variables-to-the-application">Sending variables to the application</h3>
+<pre><code><span class="keyword">[map $http_x_tier $tier]</span>
+<span class="func">gold</span> = premium
+<span class="func">~^plat</span> = premium-plus
+<span class="func">default</span> = free
+
+<span class="keyword">[location /api/]</span>
+<span class="func">proxy_pass</span> = http://api
+<span class="func">proxy_set_header</span> = X-Tier <span class="sigil">$tier</span>
+<span class="func">add_header</span> = X-Tier <span class="sigil">$tier</span></code></pre>
+
+            <h2 id="maps">Maps and geo</h2>
+<p>Define a variable from another one:</p>
+<pre><code><span class="keyword">[map $http_x_tier $tier]</span>
+<span class="func">gold</span> = premium
+<span class="func">~^plat</span> = premium-plus<span class="comment">          # a regex (~, or ~* for case-insensitive)</span>
+<span class="func">default</span> = free
+
+<span class="keyword">[geo $network]</span>                 <span class="comment"># source: $remote_addr unless given</span>
+<span class="func">10.0.0.0/8</span> = internal
+<span class="func">default</span> = external</code></pre>
+<p>A <code>[map]</code> tries its entries in file order and the first that matches
+gives the value. Plain entries are compared case-insensitively, and <code>~</code>
+(or <code>~*</code>) entries are regexes whose groups are <code>$1</code>..<code>$9</code> in the value.
+Note that nginx tries exact names before regexes. A <code>[geo]</code> picks the
+most specific network that contains the address. Values may contain
+variables. <code>$tier</code> and <code>$network</code> can then be used anywhere variables are:
+in <code>add_header</code>, <code>return</code>, <code>proxy_set_header</code>, <code>limit_req_zone key</code>, or
+<code>log.format</code>.</p>
+
+            <h2 id="limits">Rate limits</h2>
+<pre><code><span class="keyword">[limit_req_zone perip]</span>
+<span class="func">rate</span> = 10r/s<span class="comment">                         # or 600r/m</span>
+<span class="func">key</span> = <span class="sigil">$remote_addr</span><span class="comment">                   # what is counted (the default)</span>
+
+<span class="keyword">[limit_req_zone perkey]</span>
+<span class="func">rate</span> = 100r/m
+<span class="func">key</span> = <span class="sigil">$http_x_api_key</span>
+
+<span class="keyword">[location /api/]</span>
+<span class="func">limit_req</span> = zone=perip burst=20<span class="comment">      # up to 20 above the rate are let through (delayed in loop workers)</span>
+<span class="func">limit_req</span> = zone=perkey burst=10 nodelay
+<span class="func">limit_req_status</span> = 429<span class="comment">               # instead of 503</span>
+<span class="func">proxy_pass</span> = http://api</code></pre>
+            <p>Limits are counted in shared memory, so they hold across all workers. In loop workers, requests within the burst are delayed to the zone's rate; classic workers let them through at once (as with <code>nodelay</code>). <code>server.rate_limit</code> and <code>server.max_connections_per_ip</code> are simpler per-client limits for the whole server.</p>
+
+            <p>Every directive, and every variable, is listed in the <a href="reference.html">Reference</a>.</p>
+
+            <div class="page-nav">
+                <a href="configuration.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">Configuration File</span>
+                </a>
+                <a href="static.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">Static Files</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,92 @@
+            <h1>Proxying &amp; <span>Load Balancing</span></h1>
+            <p class="subtitle">Put Cannoli in front of other servers: HTTP and HTTPS backends, pools with health checks, WebSocket tunnels, and TCP/UDP streams.</p>
+
+            <h2>proxy_pass</h2>
+<pre lang="ini">
+[location /api/]
+proxy_pass = http://127.0.0.1:3000          # /api/users -> http://127.0.0.1:3000/api/users
+
+[location /v2/]
+proxy_pass = http://127.0.0.1:3000/         # the prefix is replaced: /v2/users -> /users
+
+[location /legacy/]
+proxy_pass = https://old.internal.example/app/
+proxy_ssl_verify = on                        # check the backend's certificate
+proxy_ssl_trusted_certificate = /etc/ssl/internal-ca.pem
+
+[location /socket/]
+proxy_pass = unix:/run/app/app.sock          # a Unix socket
+</pre>
+            <p>The rule for the URI part is nginx's: with a URI in <code>proxy_pass</code> (even just <code>/</code>), the location's prefix is replaced by it; without one, the path goes through unchanged. In a regex location the URI part replaces the whole path.</p>
+
+            <h3>What the backend receives</h3>
+            <ul>
+                <li>The method, path, query string, headers and body of the request. Hop-by-hop headers (<code>Connection</code>, <code>Upgrade</code>, <code>TE</code>, ...) are not passed on.</li>
+                <li><code>X-Forwarded-For</code> (appended to), <code>X-Real-IP</code>, <code>X-Forwarded-Proto</code> and <code>X-Forwarded-Host</code>, unless you set them yourself.</li>
+                <li><code>Host</code>: the backend's own name, or what <code>proxy_set_header = Host $host</code> says.</li>
+            </ul>
+<pre lang="ini">
+[location /app/]
+proxy_pass = http://app
+proxy_set_header = Host $host               # the original host name
+proxy_set_header = X-Request-Id $request_id
+proxy_set_header = Cookie                   # a name alone removes the header
+proxy_hide_header = X-Powered-By            # drop a header from the backend's response
+proxy_connect_timeout = 5s
+proxy_read_timeout = 60s
+proxy_http_version = 1.1                    # or 1.0
+</pre>
+            <p>The response comes back with its status, headers and body. Large or unknown-length bodies are streamed to the client as they arrive (over HTTP/1.1); small ones are buffered. A backend that cannot be reached gives 502, one that is too slow 504.</p>
+
+            <h2 id="upstreams">Upstream pools</h2>
+<!--md "### 4.3 `[upstream NAME]`" "### 4.4 `[cache NAME]`"-->
+            <ul>
+                <li><strong>round robin</strong> (the default) spreads requests by weight.</li>
+                <li><strong>least_conn</strong> picks the peer with the fewest open requests, counted across all workers.</li>
+                <li><strong>ip_hash</strong> sends a client address to the same peer each time (sticky sessions without cookies).</li>
+                <li><strong>Failures.</strong> A connection that fails moves on to the next peer. A request that fails after it was sent is retried only for GET, HEAD and OPTIONS, so a POST is never sent twice. <code>proxy_next_upstream_tries = N</code> caps the attempts.</li>
+                <li><strong>Health checks</strong> are run by the master, not by every worker, and the result is shared.</li>
+            </ul>
+<pre lang="ini">
+[upstream shop]
+server = 10.0.1.10:8080 weight=2
+server = 10.0.1.11:8080
+server = 10.0.1.12:8080 backup              # only when the others are down
+least_conn
+health_check = /healthz interval=5s fails=2 passes=1
+
+[location /]
+proxy_pass = http://shop
+proxy_set_header = Host $host
+</pre>
+
+            <h2 id="websockets">WebSockets through the proxy</h2>
+            <p>A WebSocket upgrade to a proxied location is tunnelled: the upgrade goes to the backend, and once it agrees, bytes are copied both ways until one side closes (<code>proxy_read_timeout</code> of silence ends it, an hour by default). Loop workers hold such tunnels cheaply. <code>proxy_websocket = off</code> turns the tunnel off for a location.</p>
+<pre lang="ini">
+[location /ws/]
+proxy_pass = http://127.0.0.1:9000
+proxy_read_timeout = 10m
+</pre>
+
+            <h2>Retries, timeouts and errors in practice</h2>
+<pre lang="ini">
+[upstream api]
+server = 10.0.0.1:8080 max_fails=3 fail_timeout=30s
+server = 10.0.0.2:8080 max_fails=3 fail_timeout=30s
+
+[location /api/]
+proxy_pass = http://api
+proxy_connect_timeout = 2s                  # fail over quickly
+proxy_read_timeout = 30s
+proxy_next_upstream_tries = 2
+client_max_body_size = 20M
+</pre>
+            <p><code>$upstream_addr</code>, <code>$upstream_status</code> and <code>$upstream_response_time</code> show what happened, in the access log for example:</p>
+<pre lang="ini">
+[log]
+format = '$remote_addr "$request" $status $request_time up=$upstream_addr $upstream_status $upstream_response_time'
+</pre>
+
+            <h2 id="streams">TCP and UDP streams</h2>
+<!--md "### 4.7 `[stream NAME]`" "## 5. Variables"-->
+            <p>Streams run in a process of their own ("cannoli [stream]"), next to the HTTP workers. Their peers can be an <code>[upstream]</code> pool, with the same balancing and failure handling.</p>

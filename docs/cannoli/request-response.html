@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Request Object - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html" class="active">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / The Request Object
+            </div>
+
+<h1>The Request <span>Object</span></h1>
+            <p class="subtitle">Everything <code>$c</code> knows about a request, and everything it can put in the response.</p>
+
+            <p>Every handler, middleware, library and template call works with one object per request, <code>$c</code>. It is created by the server, handed to your code, and turned into the response at the end. The same methods work in compiled applications, compiled libraries, interpreted (<code>.strada</code>) libraries and Perl handlers.</p>
+
+            <h2 id="reading-the-request">Reading the request</h2>
+            <table>
+                <thead><tr><th>Method</th><th>Returns</th></tr></thead>
+                <tbody>
+                    <tr><td><code>method()</code></td><td><code>GET</code>, <code>POST</code>, ...; also <code>is_get()</code>, <code>is_post()</code>, <code>is_put()</code>, <code>is_patch()</code>, <code>is_delete()</code>, <code>is_head()</code>, <code>is_options()</code></td></tr>
+                    <tr><td><code>path()</code></td><td>The path, normalised: <code>/a/./b</code>, <code>/a//b</code> and <code>/%61/b</code> are all <code>/a/b</code></td></tr>
+                    <tr><td><code>path_info()</code></td><td>The path after the mount point of a library or location (<code>/users/7</code> for <code>/api/users/7</code> under <code>/api</code>)</td></tr>
+                    <tr><td><code>uri()</code>, <code>query_string()</code></td><td>The path with its query string; the query string alone</td></tr>
+                    <tr><td><code>param($name)</code>, <code>params()</code>, <code>has_param($name)</code></td><td>Query, form and named route parameters</td></tr>
+                    <tr><td><code>capture($i)</code>, <code>captures()</code></td><td>Regex route captures</td></tr>
+                    <tr><td><code>header($name)</code>, <code>headers()</code>, <code>has_header($name)</code></td><td>Request headers (any case)</td></tr>
+                    <tr><td><code>body()</code>, <code>body_file()</code></td><td>The raw body; the spool file when the body was kept on disk</td></tr>
+                    <tr><td><code>json_body()</code>, <code>json_param($key)</code>, <code>is_json()</code></td><td>A parsed JSON body</td></tr>
+                    <tr><td><code>file($n)</code>, <code>files()</code>, <code>has_file($n)</code>, <code>file_name($n)</code>, <code>file_size($n)</code>, <code>file_type($n)</code>, <code>file_content($n)</code></td><td>Uploaded files (<code>multipart/form-data</code>)</td></tr>
+                    <tr><td><code>remote_addr()</code></td><td>The client's address (from <code>X-Forwarded-For</code> behind a <a href="deployment.html#proxy">trusted proxy</a>)</td></tr>
+                    <tr><td><code>scheme()</code>, <code>is_secure()</code></td><td><code>http</code> / <code>https</code> (honours <code>X-Forwarded-Proto</code> from a trusted proxy)</td></tr>
+                    <tr><td><code>host()</code>, <code>user_agent()</code>, <code>referer()</code>, <code>is_ajax()</code></td><td>Common headers</td></tr>
+                    <tr><td><code>request_id()</code></td><td>The request's ID (also sent as <code>X-Request-Id</code>)</td></tr>
+                    <tr><td><code>basic_auth_user()</code>, <code>basic_auth_pass()</code>, <code>check_basic_auth($u, $p)</code>, <code>require_basic_auth($realm)</code></td><td>HTTP Basic credentials</td></tr>
+                    <tr><td><code>client_cert_verify()</code>, <code>client_cert_subject()</code>, <code>client_cert_issuer()</code>, <code>client_cert_serial()</code>, <code>client_cert_fingerprint()</code>, <code>client_cert_pem()</code></td><td>The TLS client certificate (<a href="security.html#client-certs">client certificates</a>)</td></tr>
+                    <tr><td><code>var($name)</code></td><td>A variable set by <code>auth_request_set</code> (<a href="security.html#auth-request">auth_request</a>)</td></tr>
+                    <tr><td><code>script_name()</code></td><td>The script's URL under CGI</td></tr>
+                    <tr><td><code>worker_draining()</code></td><td>1 when the worker is recycling, reloading or stopping (end long-lived connections)</td></tr>
+                </tbody>
+            </table>
+
+            <h2 id="building-the-response">Building the response</h2>
+            <table>
+                <thead><tr><th>Method</th><th>Does</th></tr></thead>
+                <tbody>
+                    <tr><td><code>status($code)</code>, <code>get_status()</code></td><td>The status (200 by default)</td></tr>
+                    <tr><td><code>content_type($type)</code></td><td>The Content-Type</td></tr>
+                    <tr><td><code>set_header($name, $value)</code>, <code>response_headers()</code></td><td>A response header</td></tr>
+                    <tr><td><code>render_json($data)</code>, <code>render_html($html)</code>, <code>render_text($text)</code></td><td>A body with the matching Content-Type</td></tr>
+                    <tr><td><code>render($template, $vars)</code>, <code>render_with_layout(...)</code>, <code>render_string($text, $vars)</code></td><td>A <a href="applications.html#templates">template</a></td></tr>
+                    <tr><td><code>write_body($s)</code>, <code>body_set($s)</code>, <code>response_body()</code></td><td>Append to / replace / read the body</td></tr>
+                    <tr><td><code>redirect($url, $code)</code></td><td>A redirect (302 unless <code>$code</code> says otherwise)</td></tr>
+                    <tr><td><code>error($code, $msg)</code>, <code>not_found($msg)</code>, <code>bad_request($msg)</code></td><td>An error page</td></tr>
+                    <tr><td><code>sendfile($path)</code></td><td>Send a file (with its type; large files stream from disk)</td></tr>
+                    <tr><td><code>set_cookie(...)</code>, <code>expire_cookie($name)</code></td><td>Cookies</td></tr>
+                    <tr><td><code>session_*()</code>, <code>flash*()</code></td><td><a href="applications.html#cookies-and-sessions">Sessions and flash messages</a></td></tr>
+                    <tr><td><code>cors($origin)</code>, <code>handle_preflight($origin)</code></td><td>CORS headers; answer a preflight request</td></tr>
+                    <tr><td><code>auto_compress()</code></td><td>Compress the response if the client accepts it</td></tr>
+                    <tr><td><code>start_chunked()</code>, <code>write_chunk($s)</code>, <code>end_chunked()</code></td><td>A <a href="realtime.html">streamed</a> response</td></tr>
+                    <tr><td><code>ws_accept(...)</code>, <code>ws_recv()</code>, <code>ws_send($s)</code>, ...</td><td><a href="realtime.html#websockets">WebSockets</a></td></tr>
+                    <tr><td><code>html_escape($s)</code>, <code>url_decode($s)</code>, <code>to_json($data)</code></td><td>Helpers</td></tr>
+                    <tr><td><code>build_response()</code></td><td>The finished response (what a routed handler returns)</td></tr>
+                    <tr><td><code>done()</code></td><td>"Handled" (what a library's <code>cannoli_dispatch</code> returns)</td></tr>
+                    <tr><td><code>long_running()</code></td><td>Exempt this handler from the stuck-worker watchdog (WebSockets do it themselves)</td></tr>
+                </tbody>
+            </table>
+
+            <p>Responses get these headers on the way out unless you set them: <code>Date</code>, <code>Server: Cannoli/1.0</code> (<code>server.tokens = false</code> drops it), <code>X-Request-Id</code>, the <code>[headers]</code> defaults of the configuration file, and the <code>add_header</code>s of the <a href="routing.html">location</a> the request went through.</p>
+
+            <h2 id="hash">The request hash and <code>Cannoli::Response</code></h2>
+            <p>Hash-style route handlers (<code>func (hash %req) hash</code>) see the request as a hash:</p>
+            <table>
+                <thead><tr><th>Key</th><th>Value</th></tr></thead>
+                <tbody>
+                    <tr><td><code>method</code>, <code>path</code>, <code>uri</code>, <code>query_string</code>, <code>http_version</code></td><td>The request line</td></tr>
+                    <tr><td><code>headers</code></td><td>A hash of headers, lowercase names</td></tr>
+                    <tr><td><code>body</code>, <code>content_type</code>, <code>content_length</code></td><td>The body</td></tr>
+                    <tr><td><code>params</code>, <code>captures</code></td><td>Parameters; regex captures</td></tr>
+                    <tr><td><code>remote_addr</code>, <code>remote_port</code>, <code>scheme</code></td><td>The client</td></tr>
+                    <tr><td><code>files</code></td><td>Uploads</td></tr>
+                </tbody>
+            </table>
+<pre><code><span class="keyword">func</span> <span class="func">search</span>(<span class="type">hash</span> <span class="sigil">%req</span>) <span class="type">hash</span> {
+    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$q</span> = <span class="func">Cannoli::Request::get_param</span>(<span class="sigil">%req</span>, <span class="string">&quot;q&quot;</span>);
+    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$session</span> = <span class="func">Cannoli::Request::get_cookie</span>(<span class="sigil">%req</span>, <span class="string">&quot;session&quot;</span>);
+    <span class="keyword">if</span> (<span class="func">Cannoli::Request::accepts_json</span>(<span class="sigil">%req</span>)) {
+        <span class="keyword">my</span> <span class="type">hash</span> <span class="sigil">%res</span> = <span class="func">Cannoli::Response::json</span>(<span class="number">200</span>, <span class="string">&quot;{\&quot;q\&quot;:\&quot;&quot;</span> . <span class="func">Cannoli::App::json_escape</span>(<span class="sigil">$q</span>) . <span class="string">&quot;\&quot;}&quot;</span>);
+        <span class="func">Cannoli::Response::cache</span>(<span class="sigil">%res</span>, <span class="number">60</span>);
+        <span class="func">Cannoli::Response::cors</span>(<span class="sigil">%res</span>, <span class="string">&quot;*&quot;</span>);
+        <span class="keyword">return</span> <span class="sigil">%res</span>;
+    }
+    <span class="keyword">return</span> <span class="func">Cannoli::Response::html</span>(<span class="number">200</span>, <span class="string">&quot;&lt;p&gt;&quot;</span> . <span class="func">Cannoli::Response::html_escape</span>(<span class="sigil">$q</span>) . <span class="string">&quot;&lt;/p&gt;&quot;</span>);
+}</code></pre>
+            <table>
+                <thead><tr><th><code>Cannoli::Request::</code></th><th><code>Cannoli::Response::</code></th></tr></thead>
+                <tbody>
+                    <tr><td><code>get_param</code>, <code>get_header</code>, <code>has_header</code>, <code>headers</code>, <code>header_names</code></td><td><code>text</code>, <code>html</code>, <code>json</code>, <code>redirect($url, $permanent)</code></td></tr>
+                    <tr><td><code>get_cookie</code>, <code>cookies</code></td><td><code>not_found</code>, <code>error_page($code, $msg)</code>, <code>method_not_allowed</code>, <code>internal_error</code></td></tr>
+                    <tr><td><code>parse_json_body</code>, <code>get_file</code></td><td><code>header</code>, <code>headers</code>, <code>get_header</code>, <code>has_header</code>, <code>remove_header</code></td></tr>
+                    <tr><td><code>user_agent</code>, <code>host</code>, <code>referer</code>, <code>accepts_json</code>, <code>is_ajax</code></td><td><code>status</code>, <code>content_type</code>, <code>body</code>, <code>write</code></td></tr>
+                    <tr><td><code>is_get</code>, <code>is_post</code>, <code>is_put</code>, <code>is_delete</code></td><td><code>cache($seconds)</code>, <code>cors($origin)</code>, <code>set_cookie</code>, <code>html_escape</code></td></tr>
+                </tbody>
+            </table>
+
+            <div class="page-nav">
+                <a href="applications.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">Writing Applications</span>
+                </a>
+                <a href="libraries.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">Handler Libraries</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

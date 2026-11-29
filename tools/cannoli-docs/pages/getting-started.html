@@ -1,0 +1,131 @@
+            <h1>Getting <span>Started</span></h1>
+            <p class="subtitle">Build Cannoli, run the stock server, write a first application and a first configuration file.</p>
+
+            <h2>Requirements</h2>
+            <table>
+                <thead><tr><th>Needed</th><th>Debian / Ubuntu</th></tr></thead>
+                <tbody>
+                    <tr><td><a href="../index.html">Strada</a> (the <code>strada</code> compiler on your <code>PATH</code>)</td><td>build from <a href="https://github.com/strada-lang/strada-lang">strada-lang</a>: <code>./configure &amp;&amp; make &amp;&amp; sudo make install</code></td></tr>
+                    <tr><td>A C compiler, zlib, OpenSSL, libffi</td><td><code>build-essential zlib1g-dev libssl-dev libffi-dev</code></td></tr>
+                </tbody>
+            </table>
+            <p>Optional features are built in when their libraries are found, and left out (with a warning if a configuration asks for them) when they are not:</p>
+            <table>
+                <thead><tr><th>Feature</th><th>Needs</th></tr></thead>
+                <tbody>
+                    <tr><td>HTTP/2</td><td><code>libnghttp2-dev</code></td></tr>
+                    <tr><td>HTTP/3 (QUIC)</td><td><code>libgnutls28-dev</code>, <code>g++</code>, <code>pkg-config</code>; ngtcp2 and nghttp3 are built for you</td></tr>
+                    <tr><td>Brotli compression</td><td><code>libbrotli-dev</code> (gzip works without it)</td></tr>
+                    <tr><td>bcrypt / SHA-crypt password hashes</td><td><code>libcrypt-dev</code> (<code>$apr1$</code> and <code>{SHA}</code> work without it)</td></tr>
+                </tbody>
+            </table>
+
+            <h2>Build</h2>
+<pre lang="sh">
+git clone https://github.com/strada-lang/cannoli.git
+cd cannoli
+./configure                     # reports what it found, writes config.mk
+make
+sudo make install               # /usr/local/bin/cannoli (--prefix=DIR to change)
+</pre>
+            <p><code>./configure</code> is optional; without it <code>make</code> detects the same libraries itself. Its switches:</p>
+            <table>
+                <thead><tr><th>Switch</th><th>Effect</th></tr></thead>
+                <tbody>
+                    <tr><td><code>--with-http3=bundled</code></td><td>Download (checksummed) and build ngtcp2 and nghttp3 into <code>build/quic</code>, then use them</td></tr>
+                    <tr><td><code>--with-http3</code>, <code>--with-nghttp2</code>, <code>--with-brotli</code>, <code>--with-crypt</code></td><td>Fail unless the feature can be built</td></tr>
+                    <tr><td><code>--without-http3</code>, <code>--without-nghttp2</code>, ...</td><td>Leave a feature out even when it is installed</td></tr>
+                    <tr><td><code>--with-nghttp2=DIR</code>, <code>--with-http3=DIR</code></td><td>Libraries outside the system paths (<code>DIR/include</code>, <code>DIR/lib</code>)</td></tr>
+                    <tr><td><code>--prefix=DIR</code></td><td>Where <code>make install</code> puts the binary</td></tr>
+                    <tr><td><code>--debug</code></td><td>Fast, unoptimized builds</td></tr>
+                </tbody>
+            </table>
+
+            <h2>Run the stock server</h2>
+<pre lang="sh">
+cannoli --demo                         # demo routes on http://localhost:8080/
+cannoli --static ./public --listing    # a static file server
+cannoli -p 3000 -w 8                   # port 3000, 8 workers
+cannoli --dev --library app.strada     # one process, the library reloads when it changes
+cannoli -c cannoli.conf                # everything from a configuration file
+cannoli -t -c cannoli.conf             # check a configuration and exit
+</pre>
+            <p>Command-line options override the configuration file, wherever they appear. <a href="reference.html#cli">All options</a> are in the reference.</p>
+
+            <h2>A first application</h2>
+            <p>There are two ways to write one. Both use the same request object, <code>$c</code>.</p>
+
+            <h3>As a handler library (no build step)</h3>
+            <p>A library is a Strada file with a <code>cannoli_dispatch</code> function. The stock server runs it in its built-in interpreter, or loads it compiled:</p>
+<pre lang="strada">
+# hello.strada
+func cannoli_dispatch(scalar $c) str {
+    if ($c->path() eq "/") {
+        $c->render_html("<h1>Hello, " . $c->html_escape($c->param("name")) . "</h1>");
+        return $c->done();                 # handled
+    }
+    if ($c->path() eq "/api/time") {
+        $c->render_json({"now" => core::time()});
+        return $c->done();
+    }
+    return "";                             # not ours: 404 (or the next library)
+}
+</pre>
+<pre lang="sh">
+cannoli --library hello.strada --dev   # edit, save, reload the page
+curl 'http://localhost:8080/?name=Ada'
+strada --shared hello.strada -o hello.so && cannoli --library hello.so   # compiled, for production
+</pre>
+            <p>See <a href="libraries.html">Handler Libraries</a> for initialisation, options, several libraries, and Perl.</p>
+
+            <h3>As a program with routes</h3>
+            <p>A program built together with Cannoli's sources has its own <code>main</code> and registers routes:</p>
+<pre lang="strada">
+# myapp.strada
+func show_user(scalar $c) hash {
+    $c->render_json({"id" => $c->param("id")});
+    return $c->build_response();
+}
+
+func main() int {
+    my scalar $app = Cannoli::App::new();
+    Cannoli::App::get_c($app, "/users/:id", \&show_user);
+    return Cannoli::App::run($app);
+}
+</pre>
+<pre lang="sh">
+cd cannoli
+./build_test.sh /path/to/myapp.strada     # builds /tmp/myapp (unoptimized; STRADA_TEST_FLAGS="" builds optimized)
+/tmp/myapp -p 3000                        # accepts -p, -h, -w, --fastcgi, --socket
+</pre>
+            <p><code>Cannoli::App::run</code> listens on port 8080 with five workers unless told otherwise. <code>Cannoli::App::configure($app, "cannoli.conf")</code> before <code>run</code> loads a configuration file. See <a href="applications.html">Writing Applications</a>.</p>
+
+            <h2>A first configuration file</h2>
+<pre lang="ini">
+# cannoli.conf
+[server]
+port = 8080
+workers = 4
+health_path = /healthz
+
+[app]
+library = /srv/app/hello.so
+
+[log]
+access_file = /var/log/cannoli/access.log
+error_file = /var/log/cannoli/error.log
+
+[location /static/]               # files, served before the application sees the request
+alias = /srv/app/public/
+expires = 7d
+compress = on
+
+[location /admin/]                # protect the application's own /admin pages
+allow = 10.0.0.0/8
+deny = all
+</pre>
+<pre lang="sh">
+cannoli -t -c cannoli.conf && cannoli -c cannoli.conf
+kill -HUP $(cat /run/cannoli.pid)          # reload after editing (with server.pid_file)
+</pre>
+            <p>Next: <a href="configuration.html">the file format and every setting</a>, and <a href="routing.html">how locations decide what happens to a request</a>.</p>

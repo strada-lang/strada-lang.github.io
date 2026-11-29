@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Overview - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html" class="active">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / Cannoli
+            </div>
+
+<h1>Cannoli <span>Web Server &amp; Framework</span></h1>
+            <p class="subtitle">A preforking HTTP server and application framework written in Strada: run your application, serve and proxy like nginx, and speak HTTP/1.1, HTTP/2 and HTTP/3.</p>
+
+            <p style="margin-bottom: 2rem;">
+                <a href="https://github.com/strada-lang/cannoli" style="display: inline-flex; align-items: center; gap: 0.5rem; background: var(--panel-2); color: var(--text); border: 1px solid var(--border-strong); padding: 0.5rem 1rem; border-radius: 8px; text-decoration: none; font-weight: 500;">
+                    <span>📦</span> Cannoli on GitHub
+                </a>
+            </p>
+
+            <p>Cannoli is two things in one binary:</p>
+            <ul>
+                <li><strong>A framework</strong> for writing web applications in Strada: routes, a request object, JSON, forms and uploads, cookies and sessions, templates, validation, middleware, streaming responses and WebSockets.</li>
+                <li><strong>A web server</strong> configured much like nginx: virtual hosts, locations, access rules and authentication, rewrites, static files, reverse proxying with load balancing and health checks, caching, FastCGI (to PHP-FPM and others), CGI scripts and TCP/UDP stream proxying.</li>
+            </ul>
+            <p>The two meet in one request pipeline. The configuration file decides what happens to a request first, and whatever it does not answer goes to your application.</p>
+
+            <div class="card-grid">
+                <div class="card">
+                    <h4>Write an application</h4>
+                    <p>Routes with named parameters, the <code>$c</code> request object, JSON, sessions, templates, validation, middleware. <a href="applications.html">Writing Applications &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>Load a library</h4>
+                    <p>Drop a handler into the stock server: compiled (<code>.so</code>), interpreted (<code>.strada</code>, with reload), or Perl. <a href="libraries.html">Handler Libraries &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>Configure like nginx</h4>
+                    <p>Vhosts, nested locations, rewrites, <code>try_files</code>, maps, variables. <a href="routing.html">Virtual Hosts &amp; Locations &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>Proxy and cache</h4>
+                    <p>Upstreams with round robin, least connections or IP hash, health checks, TLS to backends, WebSocket tunnels, a file cache. <a href="proxy.html">Proxying &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>Authentication</h4>
+                    <p>Basic auth, TLS client certificates, and <code>auth_request</code> for SSO, OAuth or JWT services. <a href="security.html">Authentication &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>Modern protocols</h4>
+                    <p>TLS with per-site certificates (SNI) and OCSP stapling, HTTP/2, HTTP/3 over QUIC. <a href="protocols.html">TLS, HTTP/2 &amp; HTTP/3 &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>FastCGI and CGI</h4>
+                    <p>Send PHP to PHP-FPM, run CGI scripts, or run your application under Apache as FastCGI or CGI. <a href="fastcgi-cgi.html">FastCGI &amp; CGI &rarr;</a></p>
+                </div>
+                <div class="card">
+                    <h4>Run it in production</h4>
+                    <p>Privilege drop, zero-downtime reload, systemd, health checks, Prometheus metrics, log rotation, a stuck-worker watchdog. <a href="deployment.html">Deployment &rarr;</a></p>
+                </div>
+            </div>
+
+            <h2 id="three-ways-to-use-it">Three ways to use it</h2>
+
+            <h3 id="1-an-application-with-its-routes-compiled-in">1. An application with its routes compiled in</h3>
+<pre><code><span class="keyword">func</span> <span class="func">hello</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="sigil">$c</span>-&gt;<span class="func">render_json</span>({<span class="string">&quot;hello&quot;</span> =&gt; <span class="sigil">$c</span>-&gt;<span class="func">param</span>(<span class="string">&quot;name&quot;</span>)});
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}
+
+<span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$app</span> = <span class="func">Cannoli::App::new</span>();
+    <span class="func">Cannoli::App::get_c</span>(<span class="sigil">$app</span>, <span class="string">&quot;/hello&quot;</span>, \&amp;hello);
+    <span class="keyword">return</span> <span class="func">Cannoli::App::run</span>(<span class="sigil">$app</span>);          <span class="comment"># port 8080, 5 workers</span>
+}</code></pre>
+
+            <h3 id="2-the-stock-server-with-a-handler-library">2. The stock server with a handler library</h3>
+<pre><code><span class="comment"># app.strada</span>
+<span class="keyword">func</span> <span class="func">cannoli_dispatch</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">str</span> {
+    <span class="keyword">if</span> (<span class="sigil">$c</span>-&gt;<span class="func">path</span>() eq <span class="string">&quot;/hello&quot;</span>) {
+        <span class="sigil">$c</span>-&gt;<span class="func">render_json</span>({<span class="string">&quot;hello&quot;</span> =&gt; <span class="sigil">$c</span>-&gt;<span class="func">param</span>(<span class="string">&quot;name&quot;</span>)});
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">done</span>();
+    }
+    <span class="keyword">return</span> <span class="string">&quot;&quot;</span>;                               <span class="comment"># not ours</span>
+}</code></pre>
+<pre><code>cannoli --library app.strada --dev          <span class="comment"> # interpreted, reloads when you save</span>
+strada --shared app.strada -o app.so        <span class="comment"> # or compile it</span>
+cannoli --library app.so -w 8</code></pre>
+
+            <h3 id="3-a-configured-server-with-or-without-an-application">3. A configured server, with or without an application</h3>
+<pre><code><span class="keyword">[server]</span>
+<span class="func">port</span> = 80
+<span class="func">loop_workers</span> = true
+<span class="func">http2</span> = on
+
+<span class="keyword">[ssl]</span>
+<span class="func">enabled</span> = 1
+<span class="func">cert</span> = /etc/letsencrypt/live/example.com/fullchain.pem
+<span class="func">key</span> = /etc/letsencrypt/live/example.com/privkey.pem
+
+<span class="keyword">[upstream api]</span>
+<span class="func">server</span> = 10.0.0.1:8080
+<span class="func">server</span> = 10.0.0.2:8080
+least_conn
+
+<span class="keyword">[location /api/]</span>
+<span class="func">proxy_pass</span> = http://api
+
+<span class="keyword">[location /]</span>
+<span class="func">root</span> = /srv/www
+<span class="func">try_files</span> = <span class="sigil">$uri</span> <span class="sigil">$uri</span>/index.html /index.html</code></pre>
+<pre><code>cannoli -c /etc/cannoli/cannoli.conf</code></pre>
+
+            <h2 id="how-it-is-built">How it is built</h2>
+
+<pre><code>                       ┌───────────────────────────┐
+                       │       master process      │  binds ports, loads certificates,
+                       │  (supervises, reloads)    │  drops privileges, respawns
+                       └─────────────┬─────────────┘
+          ┌──────────────┬───────────┼────────────┬───────────────┐
+   ┌──────┴─────┐ ┌──────┴─────┐ ┌───┴────────┐ ┌─┴────────────┐ ┌┴──────────────┐
+   │  worker 1  │ │  worker N  │ │ [quic]     │ │ [stream]     │ │ ticker        │
+   │ HTTP/1.1,  │ │            │ │ HTTP/3     │ │ TCP/UDP      │ │ cannoli_tick()│
+   │ HTTP/2,TLS │ │            │ │ over UDP   │ │ proxy        │ │ background    │
+   └────────────┘ └────────────┘ └────────────┘ └──────────────┘ └───────────────┘
+          shared-memory scoreboard: metrics, rate limits, upstream health</code></pre>
+
+            <ul>
+                <li><strong>Preforking.</strong> Each worker is a separate process. A crash, a leak or a slow handler affects one worker, and the master replaces it. Workers recycle after <code>max_requests</code>.</li>
+                <li><strong>Two kinds of worker.</strong> <em>Classic</em> workers (the default) serve one connection at a time, which suits handlers that block (database drivers, Perl). <em>Loop</em> workers (<code>loop_workers = true</code>) run thousands of connections each as green tasks in an event loop, which suits WebSockets, slow clients and proxying.</li>
+                <li><strong>Shared state without locks.</strong> Counters, per-client limits, rate-limit buckets and upstream health live in one shared-memory scoreboard that every process updates atomically.</li>
+                <li><strong>Reload without downtime.</strong> <code>SIGHUP</code> validates the new configuration, starts a fresh generation of workers, and lets the old one finish its requests.</li>
+            </ul>
+
+            <h2 id="what-a-request-goes-through">What a request goes through</h2>
+
+            <p>Every request, whatever the protocol, passes the same steps. <a href="routing.html#dispatch">The full order</a> is on the routing page.</p>
+<pre><code>request ─▶ health check ─▶ client limits ─▶ client certificate ─▶ admin endpoint
+        ─▶ vhost + location: access rules, auth, limits, rewrites,
+                             return │ proxy │ FastCGI │ CGI │ library │ files
+        ─▶ prefix libraries ─▶ libraries ─▶ your routes ─▶ 404</code></pre>
+
+            <h2 id="where-to-go-next">Where to go next</h2>
+            <ul>
+                <li><a href="getting-started.html">Getting Started</a>: build Cannoli and run your first application.</li>
+                <li><a href="configuration.html">Configuration File</a>: the file format and every server setting.</li>
+                <li><a href="reference.html">Reference</a>: command-line options, all directives, variables and <code>$c</code> methods on one page.</li>
+            </ul>
+
+            <div class="page-nav">
+                <a href="../index.html">
+                    <span class="label">&larr; Back to</span>
+                    <span class="title">Strada Documentation</span>
+                </a>
+                <a href="getting-started.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">Getting Started</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

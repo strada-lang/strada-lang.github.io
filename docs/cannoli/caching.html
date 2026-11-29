@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caching - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html" class="active">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / Caching
+            </div>
+
+<h1><span>Caching</span></h1>
+            <p class="subtitle">Keep backend responses in files and answer from them: expiry, cache keys, one fetch for many waiting requests, stale answers when the backend fails, and purging.</p>
+
+<pre><code><span class="keyword">[cache pages]</span>
+<span class="func">path</span> = /var/cache/cannoli/pages
+<span class="func">max_size</span> = 2G
+<span class="func">inactive</span> = 1h<span class="comment">                      # entries unused for an hour are removed</span>
+
+<span class="keyword">[location /]</span>
+<span class="func">proxy_pass</span> = http://app
+<span class="func">proxy_cache</span> = pages
+<span class="func">proxy_cache_valid</span> = 200 301 10m<span class="comment">    # how long, for responses without their own max-age</span>
+<span class="func">proxy_cache_valid</span> = 404 1m
+<span class="func">proxy_cache_lock</span> = on<span class="comment">              # one request fetches, the others wait for it</span>
+<span class="func">proxy_cache_use_stale</span> = error timeout updating http_500 http_502 http_503
+<span class="func">add_header</span> = X-Cache <span class="sigil">$upstream_cache_status</span></code></pre>
+
+            <h2 id="what-is-stored">What is stored</h2>
+            <ul>
+                <li><strong>GET responses</strong> with status 200, and the statuses <code>proxy_cache_valid</code> lists (never 206 or 304). HEAD requests are answered from GET entries.</li>
+                <li><strong>For how long:</strong> the backend's <code>Cache-Control: s-maxage</code> or <code>max-age</code> when it sends one, otherwise <code>proxy_cache_valid</code>.</li>
+                <li><strong>Not stored:</strong> responses with <code>Set-Cookie</code>, <code>Cache-Control: private</code>, <code>no-store</code> or <code>no-cache</code>, a <code>Vary</code> other than <code>Accept-Encoding</code>, or larger than 8 MB.</li>
+                <li><strong>Not looked up:</strong> requests with <code>Authorization</code>, <code>Range</code>, <code>If-None-Match</code> or <code>If-Modified-Since</code> go to the backend.</li>
+                <li><strong>Variants:</strong> responses differ by <code>Accept-Encoding</code>, so each encoding is its own entry.</li>
+            </ul>
+
+            <h2 id="the-cache-key">The cache key</h2>
+            <p>By default <code>$scheme$host$request_uri</code>. Change it to share entries, or to keep users apart:</p>
+<pre><code><span class="keyword">[location /search/]</span>
+<span class="func">proxy_pass</span> = http://app
+<span class="func">proxy_cache</span> = pages
+<span class="func">proxy_cache_valid</span> = 5m
+<span class="func">proxy_cache_key</span> = <span class="sigil">$uri</span><span class="sigil">$arg_q</span><span class="comment">                 # ignore other query parameters (tracking tags, ...)</span>
+
+<span class="keyword">[location /account/]</span>
+<span class="func">proxy_pass</span> = http://app
+<span class="func">proxy_cache</span> = pages
+<span class="func">proxy_cache_valid</span> = 30s
+<span class="func">proxy_cache_key</span> = <span class="sigil">$cookie_session</span><span class="sigil">$request_uri</span><span class="comment">   # per user: never share one user&#x27;s page</span></code></pre>
+
+            <h2 id="many-clients-one-fetch">Many clients, one fetch</h2>
+            <p>With <code>proxy_cache_lock = on</code>, the first request for a missing entry fetches it and the others wait for that answer, up to <code>proxy_cache_lock_timeout</code> (5 s by default); after that they go to the backend themselves. This keeps a popular page that just expired from sending a crowd to the backend.</p>
+
+            <h2 id="serving-stale-content">Serving stale content</h2>
+            <p><code>proxy_cache_use_stale</code> answers with an expired entry when the backend fails (<code>error</code>, <code>timeout</code>, <code>http_500</code>, <code>http_502</code>, <code>http_503</code>, <code>http_504</code>), or (<code>updating</code>) while another request is refreshing it. The site stays up while the backend is down, as long as the pages were cached once.</p>
+
+            <h2 id="purging">Purging</h2>
+            <p><code>proxy_cache_purge = on</code> makes <code>PURGE /url</code> remove that URL's entry (every variant). Allow it on a separate host name that only your own machines may use, sharing the cache key with the public site:</p>
+<pre><code><span class="keyword">[location /]</span>
+<span class="func">proxy_pass</span> = http://app
+<span class="func">proxy_cache</span> = pages
+<span class="func">proxy_cache_valid</span> = 10m
+<span class="func">proxy_cache_key</span> = <span class="sigil">$request_uri</span><span class="comment">            # the same key on both sides (no $host in it)</span>
+
+<span class="keyword">[vhost cache-admin.internal]</span>
+<span class="func">allow</span> = 10.0.0.0/8
+<span class="func">deny</span> = all
+
+<span class="keyword">[location /]</span>
+<span class="func">host</span> = cache-admin.internal
+<span class="func">proxy_pass</span> = http://app
+<span class="func">proxy_cache</span> = pages
+<span class="func">proxy_cache_key</span> = <span class="sigil">$request_uri</span>
+<span class="func">proxy_cache_purge</span> = on</code></pre>
+<pre><code>curl -X PURGE -H &#x27;Host: cache-admin.internal&#x27; http://10.0.0.5/products/42</code></pre>
+
+            <h2 id="watching-it-work">Watching it work</h2>
+            <p><code>$upstream_cache_status</code> is <code>HIT</code>, <code>MISS</code>, <code>EXPIRED</code>, <code>STALE</code>, <code>UPDATING</code> or <code>BYPASS</code>. Put it in a header (as above) or in <code>log.format</code>. The master removes entries over <code>max_size</code> (least recently used first) and those unused for <code>inactive</code>, once a minute.</p>
+
+            <h2 id="caching-other-things">Caching other things</h2>
+            <ul>
+                <li><strong>Static files</strong> are not cached by the server (they are files already); browsers cache them with <code>expires</code> and the validators (<a href="static.html">Static Files</a>).</li>
+                <li><strong>Auth answers</strong> from <code>auth_request</code> can be cached with <code>proxy_cache</code> in the auth location, with a key that includes the credentials (<a href="security.html#auth-request">auth_request</a>).</li>
+            </ul>
+
+            <div class="page-nav">
+                <a href="proxy.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">Proxying & Load Balancing</span>
+                </a>
+                <a href="fastcgi-cgi.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">FastCGI & CGI</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

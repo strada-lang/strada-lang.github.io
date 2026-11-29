@@ -1,0 +1,132 @@
+            <h1>Virtual Hosts &amp; <span>Locations</span></h1>
+            <p class="subtitle">How a request finds its handler: the dispatch order, vhost selection, the location search (with nesting), and what runs inside a location.</p>
+
+            <p>The configuration file can decide what happens to a request before your application sees it, the way nginx does. A <code>[location]</code> matches a path; a <code>[vhost]</code> matches a host name. A location can answer the request itself (a file, a redirect, a proxied backend), or only apply rules (addresses, passwords, rate limits, headers) and let the request continue to the application. Nothing of this runs unless the file has such sections.</p>
+
+<pre lang="ini">
+[vhost example.com www.example.com]
+default = 1
+add_header = Strict-Transport-Security max-age=31536000
+
+[location /]
+host = example.com
+root = /srv/example/public
+try_files = $uri $uri/index.html =404
+
+[location /api/]
+host = example.com
+proxy_pass = http://api                     # another server ([upstream api])
+
+[location = /old-page]
+return = 301 /new-page
+
+[location ~* \.(png|jpe?g|gif|svg|webp)$]
+root = /srv/example/public
+expires = 30d
+</pre>
+
+            <h2 id="dispatch">How a request is dispatched</h2>
+<!--md "## 2. How a request is dispatched" "### 2.1 Choosing the vhost"-->
+
+            <h2 id="vhost-selection">Choosing the vhost</h2>
+<!--md "### 2.1 Choosing the vhost" "### 2.2 Choosing the location"-->
+
+            <h2 id="location-search">Choosing the location</h2>
+<!--md "### 2.2 Choosing the location" "### 2.3 Nested locations"-->
+
+            <h2 id="nested">Nested locations</h2>
+<!--md "### 2.3 Nested locations" "### 2.4 Inside the location"-->
+
+            <h2 id="inside">Inside the location</h2>
+<!--md "### 2.4 Inside the location" "## 3. Server sections"-->
+
+            <h2 id="vhosts">Virtual hosts</h2>
+<!--md "### 4.1 `[vhost NAME ...]`" "### 4.2 `[location ...]` directives"-->
+
+            <h2>Recipes</h2>
+
+            <h3>One canonical host name</h3>
+<pre lang="ini">
+[vhost www.example.com]
+[location /]
+host = www.example.com
+return = 301 https://example.com$request_uri
+
+[vhost example.com]
+default = 1
+</pre>
+            <p>The redirect is a location of its own rather than a <code>return</code> on the vhost: a vhost's own directives are its catch-all, used only when no location matches, and a global <code>[location /]</code> matches everything.</p>
+
+            <h3>A staging site: office addresses only, and a password</h3>
+<pre lang="ini">
+[vhost staging.example.com]
+allow = 192.168.1.0/24              # only the office network ...
+deny = all
+auth_basic = Staging                # ... and only with a password
+auth_basic_user_file = /etc/cannoli/staging.htpasswd
+proxy_pass = http://127.0.0.1:4000
+</pre>
+            <p>Address rules and passwords are checked one after the other and both must pass (nginx's <code>satisfy all</code>). Nested locations and the vhost's other locations inherit both.</p>
+
+            <h3>Moved URLs</h3>
+<pre lang="ini">
+[location /blog/]
+rewrite = ^/blog/(\d{4})/(\d\d)/(.*)$ /posts/$3?year=$1&month=$2 permanent
+
+[location /v1/]
+rewrite = ^/v1/(.*)$ /api/$1 last              # internally: the client never sees /api/
+
+[location = /feed]
+return = 302 /posts/feed.xml
+</pre>
+
+            <h3>A single-page application with an API</h3>
+<pre lang="ini">
+[location /]
+root = /srv/spa/dist
+try_files = $uri /index.html                   # client-side routes get the app shell
+
+[location /api/]
+proxy_pass = http://127.0.0.1:3000             # the backend
+
+[location ~* \.(js|css|woff2)$]
+root = /srv/spa/dist
+expires = 365d
+compress = on
+</pre>
+
+            <h3>Sending variables to the application</h3>
+<pre lang="ini">
+[map $http_x_tier $tier]
+gold = premium
+~^plat = premium-plus
+default = free
+
+[location /api/]
+proxy_pass = http://api
+proxy_set_header = X-Tier $tier
+add_header = X-Tier $tier
+</pre>
+
+            <h2 id="maps">Maps and geo</h2>
+<!--md "### 4.6 `[map $SOURCE $NAME]` and `[geo [$SOURCE] $NAME]`" "### 4.7 `[stream NAME]`"-->
+
+            <h2 id="limits">Rate limits</h2>
+<pre lang="ini">
+[limit_req_zone perip]
+rate = 10r/s                         # or 600r/m
+key = $remote_addr                   # what is counted (the default)
+
+[limit_req_zone perkey]
+rate = 100r/m
+key = $http_x_api_key
+
+[location /api/]
+limit_req = zone=perip burst=20      # up to 20 above the rate are let through (delayed in loop workers)
+limit_req = zone=perkey burst=10 nodelay
+limit_req_status = 429               # instead of 503
+proxy_pass = http://api
+</pre>
+            <p>Limits are counted in shared memory, so they hold across all workers. In loop workers, requests within the burst are delayed to the zone's rate; classic workers let them through at once (as with <code>nodelay</code>). <code>server.rate_limit</code> and <code>server.max_connections_per_ip</code> are simpler per-client limits for the whole server.</p>
+
+            <p>Every directive, and every variable, is listed in the <a href="reference.html">Reference</a>.</p>

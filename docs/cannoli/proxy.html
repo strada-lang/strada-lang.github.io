@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proxying &amp; Load Balancing - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html" class="active">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / Proxying &amp; Load Balancing
+            </div>
+
+<h1>Proxying &amp; <span>Load Balancing</span></h1>
+            <p class="subtitle">Put Cannoli in front of other servers: HTTP and HTTPS backends, pools with health checks, WebSocket tunnels, and TCP/UDP streams.</p>
+
+            <h2 id="proxy-pass">proxy_pass</h2>
+<pre><code><span class="keyword">[location /api/]</span>
+<span class="func">proxy_pass</span> = http://127.0.0.1:3000<span class="comment">          # /api/users -&gt; http://127.0.0.1:3000/api/users</span>
+
+<span class="keyword">[location /v2/]</span>
+<span class="func">proxy_pass</span> = http://127.0.0.1:3000/<span class="comment">         # the prefix is replaced: /v2/users -&gt; /users</span>
+
+<span class="keyword">[location /legacy/]</span>
+<span class="func">proxy_pass</span> = https://old.internal.example/app/
+<span class="func">proxy_ssl_verify</span> = on<span class="comment">                        # check the backend&#x27;s certificate</span>
+<span class="func">proxy_ssl_trusted_certificate</span> = /etc/ssl/internal-ca.pem
+
+<span class="keyword">[location /socket/]</span>
+<span class="func">proxy_pass</span> = unix:/run/app/app.sock<span class="comment">          # a Unix socket</span></code></pre>
+            <p>The rule for the URI part is nginx's: with a URI in <code>proxy_pass</code> (even just <code>/</code>), the location's prefix is replaced by it; without one, the path goes through unchanged. In a regex location the URI part replaces the whole path.</p>
+
+            <h3 id="what-the-backend-receives">What the backend receives</h3>
+            <ul>
+                <li>The method, path, query string, headers and body of the request. Hop-by-hop headers (<code>Connection</code>, <code>Upgrade</code>, <code>TE</code>, ...) are not passed on.</li>
+                <li><code>X-Forwarded-For</code> (appended to), <code>X-Real-IP</code>, <code>X-Forwarded-Proto</code> and <code>X-Forwarded-Host</code>, unless you set them yourself.</li>
+                <li><code>Host</code>: the backend's own name, or what <code>proxy_set_header = Host $host</code> says.</li>
+            </ul>
+<pre><code><span class="keyword">[location /app/]</span>
+<span class="func">proxy_pass</span> = http://app
+<span class="func">proxy_set_header</span> = Host <span class="sigil">$host</span><span class="comment">               # the original host name</span>
+<span class="func">proxy_set_header</span> = X-Request-Id <span class="sigil">$request_id</span>
+<span class="func">proxy_set_header</span> = Cookie<span class="comment">                   # a name alone removes the header</span>
+<span class="func">proxy_hide_header</span> = X-Powered-By<span class="comment">            # drop a header from the backend&#x27;s response</span>
+<span class="func">proxy_connect_timeout</span> = 5s
+<span class="func">proxy_read_timeout</span> = 60s
+<span class="func">proxy_http_version</span> = 1.1<span class="comment">                    # or 1.0</span></code></pre>
+            <p>The response comes back with its status, headers and body. Large or unknown-length bodies are streamed to the client as they arrive (over HTTP/1.1); small ones are buffered. A backend that cannot be reached gives 502, one that is too slow 504.</p>
+
+            <h2 id="upstreams">Upstream pools</h2>
+<pre><code><span class="keyword">[upstream backend]</span>
+<span class="func">server</span> = 10.0.0.1:8080 weight=3
+<span class="func">server</span> = 10.0.0.2:8080 max_fails=3 fail_timeout=30s
+<span class="func">server</span> = 10.0.0.3:8080 backup
+least_conn<span class="comment">                          # or ip_hash; round robin by default</span>
+<span class="func">health_check</span> = /healthz interval=5s fails=2 passes=1 timeout=2s
+<span class="func">tls</span> = on<span class="comment">                            # speak HTTPS to these servers</span></code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>server = ADDR [weight=N] [max_fails=N] [fail_timeout=TIME] [backup] [down]</code></td>
+<td>A peer (<code>host:port</code>, <code>[v6]:port</code>, <code>unix:/path</code>). A name is resolved at startup to all its addresses, which are tried in turn. A peer failing <code>max_fails</code> times (default 1) is skipped for <code>fail_timeout</code> (10 s). <code>backup</code> peers are used only when the others are down</td>
+</tr>
+<tr>
+<td><code>round_robin</code> / <code>least_conn</code> / <code>ip_hash</code> (or <code>method = ...</code>)</td>
+<td>How peers are chosen</td>
+</tr>
+<tr>
+<td><code>health_check = PATH [interval=] [fails=] [passes=] [timeout=]</code></td>
+<td>Active checks, run by the master: a peer is taken out after <code>fails</code> failed checks (default 2) and back after <code>passes</code> (1)</td>
+</tr>
+<tr>
+<td><code>tls = on</code></td>
+<td>HTTPS to the peers (as <code>proxy_pass = https://NAME</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Failure counts and health are shared by all workers.</p>
+            <ul>
+                <li><strong>round robin</strong> (the default) spreads requests by weight.</li>
+                <li><strong>least_conn</strong> picks the peer with the fewest open requests, counted across all workers.</li>
+                <li><strong>ip_hash</strong> sends a client address to the same peer each time (sticky sessions without cookies).</li>
+                <li><strong>Failures.</strong> A connection that fails moves on to the next peer. A request that fails after it was sent is retried only for GET, HEAD and OPTIONS, so a POST is never sent twice. <code>proxy_next_upstream_tries = N</code> caps the attempts.</li>
+                <li><strong>Health checks</strong> are run by the master, not by every worker, and the result is shared.</li>
+            </ul>
+<pre><code><span class="keyword">[upstream shop]</span>
+<span class="func">server</span> = 10.0.1.10:8080 weight=2
+<span class="func">server</span> = 10.0.1.11:8080
+<span class="func">server</span> = 10.0.1.12:8080 backup<span class="comment">              # only when the others are down</span>
+least_conn
+<span class="func">health_check</span> = /healthz interval=5s fails=2 passes=1
+
+<span class="keyword">[location /]</span>
+<span class="func">proxy_pass</span> = http://shop
+<span class="func">proxy_set_header</span> = Host <span class="sigil">$host</span></code></pre>
+
+            <h2 id="websockets">WebSockets through the proxy</h2>
+            <p>A WebSocket upgrade to a proxied location is tunnelled: the upgrade goes to the backend, and once it agrees, bytes are copied both ways until one side closes (<code>proxy_read_timeout</code> of silence ends it, an hour by default). Loop workers hold such tunnels cheaply. <code>proxy_websocket = off</code> turns the tunnel off for a location.</p>
+<pre><code><span class="keyword">[location /ws/]</span>
+<span class="func">proxy_pass</span> = http://127.0.0.1:9000
+<span class="func">proxy_read_timeout</span> = 10m</code></pre>
+
+            <h2 id="retries-timeouts-and-errors-in-practice">Retries, timeouts and errors in practice</h2>
+<pre><code><span class="keyword">[upstream api]</span>
+<span class="func">server</span> = 10.0.0.1:8080 max_fails=3 fail_timeout=30s
+<span class="func">server</span> = 10.0.0.2:8080 max_fails=3 fail_timeout=30s
+
+<span class="keyword">[location /api/]</span>
+<span class="func">proxy_pass</span> = http://api
+<span class="func">proxy_connect_timeout</span> = 2s<span class="comment">                  # fail over quickly</span>
+<span class="func">proxy_read_timeout</span> = 30s
+<span class="func">proxy_next_upstream_tries</span> = 2
+<span class="func">client_max_body_size</span> = 20M</code></pre>
+            <p><code>$upstream_addr</code>, <code>$upstream_status</code> and <code>$upstream_response_time</code> show what happened, in the access log for example:</p>
+<pre><code><span class="keyword">[log]</span>
+<span class="func">format</span> = &#x27;<span class="sigil">$remote_addr</span> &quot;<span class="sigil">$request</span>&quot; <span class="sigil">$status</span> <span class="sigil">$request_time</span> up=<span class="sigil">$upstream_addr</span> <span class="sigil">$upstream_status</span> <span class="sigil">$upstream_response_time</span>&#x27;</code></pre>
+
+            <h2 id="streams">TCP and UDP streams</h2>
+<p>TCP (or UDP) proxying, in a process of its own:</p>
+<pre><code><span class="keyword">[stream postgres]</span>
+<span class="func">listen</span> = 127.0.0.1:15432
+<span class="func">proxy_pass</span> = db<span class="comment">                 # an [upstream], or host:port</span>
+<span class="func">proxy_connect_timeout</span> = 5s
+<span class="func">proxy_timeout</span> = 10m<span class="comment">             # silence that ends a connection (UDP: 30s by default)</span>
+<span class="func">allow</span> = 10.0.0.0/8
+<span class="func">deny</span> = all
+
+<span class="keyword">[stream dns]</span>
+<span class="func">listen</span> = udp:0.0.0.0:53<span class="comment">         # or &amp;quot;listen = 0.0.0.0:53 udp&amp;quot;, or protocol = udp</span>
+<span class="func">proxy_pass</span> = 10.0.0.53:53
+<span class="func">proxy_responses</span> = 1<span class="comment">             # a UDP session ends after one reply</span></code></pre>
+<p>TCP relays pass a half-close on. Stream listeners are bound at startup
+and are not changed by a reload.</p>
+            <p>Streams run in a process of their own ("cannoli [stream]"), next to the HTTP workers. Their peers can be an <code>[upstream]</code> pool, with the same balancing and failure handling.</p>
+
+            <div class="page-nav">
+                <a href="static.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">Static Files</span>
+                </a>
+                <a href="caching.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">Caching</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

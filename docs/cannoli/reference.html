@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reference - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html" class="active">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / Reference
+            </div>
+
+<h1><span>Reference</span></h1>
+            <p class="subtitle">Command-line options, every location directive, every variable, complete configurations, and how Cannoli differs from nginx.</p>
+
+            <p>Server settings (<code>[server]</code>, <code>[ssl]</code>, <code>[log]</code>, ...) are on the <a href="configuration.html">Configuration File</a> page; the methods of <code>$c</code> are on <a href="request-response.html">The Request Object</a>.</p>
+
+            <h2 id="cli">Command line</h2>
+            <table>
+                <thead><tr><th>Option</th><th>Meaning</th></tr></thead>
+                <tbody>
+                    <tr><td><code>-c</code>, <code>--config FILE</code></td><td>Configuration file</td></tr>
+                    <tr><td><code>-t</code>, <code>--test-config</code></td><td>Check the configuration and exit</td></tr>
+                    <tr><td><code>-p</code>, <code>--port PORT</code></td><td>HTTP port (8080)</td></tr>
+                    <tr><td><code>-h</code>, <code>--host HOST</code></td><td>Address to bind (<code>::</code>, both IPv4 and IPv6)</td></tr>
+                    <tr><td><code>-w</code>, <code>--workers N</code></td><td>Worker processes (5)</td></tr>
+                    <tr><td><code>--max-requests N</code></td><td>Requests per worker before it is replaced (1000)</td></tr>
+                    <tr><td><code>--loop-workers</code>, <code>--loop-acceptors N</code></td><td>Event-loop workers; accept tasks per loop worker (2)</td></tr>
+                    <tr><td><code>--no-keep-alive</code></td><td>Close every connection after its response</td></tr>
+                    <tr><td><code>-l</code>, <code>--library PATH[:opts]</code></td><td>Handler libraries (<code>.so</code> or <code>.strada</code>), comma-separated</td></tr>
+                    <tr><td><code>-s</code>, <code>--static DIR</code>, <code>--listing</code></td><td>Serve a directory; with listings</td></tr>
+                    <tr><td><code>--ssl</code>, <code>--ssl-only</code>, <code>--ssl-port PORT</code>, <code>--ssl-cert FILE</code>, <code>--ssl-key FILE</code></td><td>HTTPS</td></tr>
+                    <tr><td><code>--http2</code>, <code>--http3</code></td><td>HTTP/2 and HTTP/3 on the TLS port</td></tr>
+                    <tr><td><code>--fastcgi</code>, <code>--socket ADDR</code></td><td>Serve FastCGI on <code>host:port</code> or <code>unix:/path</code></td></tr>
+                    <tr><td><code>--cgi</code></td><td>Serve one request as a CGI program</td></tr>
+                    <tr><td><code>--pid-file FILE</code>, <code>--user USER</code>, <code>--group GROUP</code></td><td>PID file; drop privileges after binding</td></tr>
+                    <tr><td><code>--dev</code></td><td>One process, libraries reload</td></tr>
+                    <tr><td><code>--demo</code></td><td>Demo routes</td></tr>
+                    <tr><td><code>--debug</code>, <code>--log-level LEVEL</code>, <code>--access-log FILE</code>, <code>--error-log FILE</code></td><td>Logging</td></tr>
+                    <tr><td><code>--help</code>, <code>--version</code></td><td></td></tr>
+                </tbody>
+            </table>
+
+            <h2 id="directives">Location directives</h2>
+            <p>These work in <code>[location ...]</code> sections and in <code>[vhost ...]</code> sections (where they form the vhost's defaults and catch-all).</p>
+<table>
+<thead>
+<tr>
+<th>Directive</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>host = NAME [NAME...]</code></td>
+<td>This location belongs to these vhosts (otherwise it is global)</td>
+</tr>
+<tr>
+<td><code>allow = ADDR/NET</code>, <code>deny = ADDR/NET | all</code></td>
+<td>Access rules, in order, first match wins; IPv4 and IPv6</td>
+</tr>
+<tr>
+<td><code>auth_basic = REALM | off</code></td>
+<td>Basic authentication</td>
+</tr>
+<tr>
+<td><code>auth_basic_user_file = FILE</code></td>
+<td>htpasswd file: <code>$apr1$</code>, <code>{SHA}</code>, and (with libcrypt) bcrypt <code>$2y$</code> and <code>$5$</code> / <code>$6$</code></td>
+</tr>
+<tr>
+<td><code>limit_req = zone=NAME [burst=N] [nodelay]</code></td>
+<td>Leaky-bucket limit from a <code>[limit_req_zone]</code>, shared by all workers. Within the burst, loop workers delay requests to the zone's rate; classic workers pass them at once. Over the burst: 503</td>
+</tr>
+<tr>
+<td><code>limit_req_status = CODE</code></td>
+<td>Status for limited requests</td>
+</tr>
+<tr>
+<td><code>client_max_body_size = SIZE</code></td>
+<td>Body limit for this location (<code>20M</code>)</td>
+</tr>
+<tr>
+<td><code>rewrite = REGEX REPLACEMENT [last|break|redirect|permanent]</code></td>
+<td>Rewrite the path, or redirect (<a href="routing.html#inside">more</a>); <code>$1</code>..<code>$9</code> are the regex's groups</td>
+</tr>
+<tr>
+<td><code>return = CODE [TEXT | URL]</code></td>
+<td>Answer directly</td>
+</tr>
+<tr>
+<td><code>root = DIR</code></td>
+<td>Serve files: <code>DIR</code> + the request path</td>
+</tr>
+<tr>
+<td><code>alias = DIR</code></td>
+<td>Serve files: <code>DIR</code> + the path after the location's prefix</td>
+</tr>
+<tr>
+<td><code>index = FILE [FILE...]</code></td>
+<td>Directory index files (default <code>index.html index.htm</code>). A directory request whose index file exists is searched again as that file's URI, as in nginx, so <code>index.php</code> reaches a PHP location instead of being sent as a file</td>
+</tr>
+<tr>
+<td><code>autoindex = on</code></td>
+<td>Directory listings</td>
+</tr>
+<tr>
+<td><code>try_files = A B ... FALLBACK</code></td>
+<td>Serve the first file that exists, else the fallback (<a href="routing.html#inside">more</a>)</td>
+</tr>
+<tr>
+<td><code>expires = TIME</code></td>
+<td><code>Cache-Control: max-age</code> for files served here</td>
+</tr>
+<tr>
+<td><code>compress = on</code></td>
+<td>Brotli (when built in) or gzip for text responses the client accepts</td>
+</tr>
+<tr>
+<td><code>add_header = NAME VALUE</code></td>
+<td>Add a header to every response for this location (variables allowed)</td>
+</tr>
+<tr>
+<td><code>library = FILE[:options]</code></td>
+<td>A handler library (<code>.so</code> or <code>.strada</code>) for this location. Its <code>$c-&gt;path_info()</code> is the path after the prefix</td>
+</tr>
+<tr>
+<td><code>proxy_pass = TARGET</code></td>
+<td>Reverse proxy (<a href="proxy.html">targets and behaviour</a>)</td>
+</tr>
+<tr>
+<td><code>proxy_set_header = NAME VALUE</code></td>
+<td>Set a request header for the upstream; <code>NAME</code> alone (or <code>NAME ""</code>) removes it</td>
+</tr>
+<tr>
+<td><code>proxy_http_version = 1.0 | 1.1</code></td>
+<td>The HTTP version of requests to the upstream (default 1.1; WebSocket upgrades always use 1.1)</td>
+</tr>
+<tr>
+<td><code>proxy_hide_header = NAME</code></td>
+<td>Drop a header from the upstream's response</td>
+</tr>
+<tr>
+<td><code>proxy_connect_timeout = TIME</code></td>
+<td>Default <code>10s</code></td>
+</tr>
+<tr>
+<td><code>proxy_read_timeout = TIME</code></td>
+<td>Silence allowed from the upstream. Default <code>60s</code>; <code>1h</code> for WebSocket tunnels</td>
+</tr>
+<tr>
+<td><code>proxy_next_upstream_tries = N</code></td>
+<td>Peers to try (default: all)</td>
+</tr>
+<tr>
+<td><code>proxy_websocket = off</code></td>
+<td>Do not tunnel WebSocket upgrades (default on)</td>
+</tr>
+<tr>
+<td><code>proxy_ssl_verify = on</code></td>
+<td>Verify an <code>https://</code> upstream's certificate (off by default, as in nginx)</td>
+</tr>
+<tr>
+<td><code>proxy_ssl_name = NAME</code></td>
+<td>Name to verify and send as SNI</td>
+</tr>
+<tr>
+<td><code>proxy_ssl_trusted_certificate = FILE</code></td>
+<td>CA file to verify against (default: the system's)</td>
+</tr>
+<tr>
+<td><code>proxy_cache = NAME</code></td>
+<td>Cache responses in a <code>[cache]</code></td>
+</tr>
+<tr>
+<td><code>proxy_cache_valid = [CODE...] TIME</code></td>
+<td>How long to keep responses without their own <code>max-age</code> (codes default to 200 301 302; <code>any</code>)</td>
+</tr>
+<tr>
+<td><code>proxy_cache_key = STRING</code></td>
+<td>Default <code>$scheme$host$request_uri</code></td>
+</tr>
+<tr>
+<td><code>proxy_cache_lock = on</code>, <code>proxy_cache_lock_timeout = TIME</code></td>
+<td>One request fills a missing entry, the others wait (default 5 s)</td>
+</tr>
+<tr>
+<td><code>proxy_cache_use_stale = error timeout updating http_500 http_502 http_503 http_504</code></td>
+<td>Serve an expired entry when the upstream fails, or while it is refreshed</td>
+</tr>
+<tr>
+<td><code>proxy_cache_purge = on</code></td>
+<td><code>PURGE /url</code> removes the entry. Put it on a host or location that only trusted addresses reach, sharing the cache key with the public one (<code>allow</code>/<code>deny</code> there apply to every method)</td>
+</tr>
+<tr>
+<td><code>fastcgi_pass = unix:/path | host:port | UPSTREAM</code></td>
+<td>FastCGI client (PHP-FPM)</td>
+</tr>
+<tr>
+<td><code>fastcgi_param = NAME VALUE</code></td>
+<td>Extra parameters</td>
+</tr>
+<tr>
+<td><code>fastcgi_index = FILE</code></td>
+<td>For paths ending in <code>/</code> (default <code>index.php</code>)</td>
+</tr>
+<tr>
+<td><code>fastcgi_read_timeout = TIME</code></td>
+<td>Default <code>60s</code></td>
+</tr>
+<tr>
+<td><code>require_client_cert = on</code></td>
+<td>403 unless the request came with a verified client certificate (<a href="security.html#client-certs">more</a>)</td>
+</tr>
+<tr>
+<td><code>client_cert_subject = REGEX</code>, <code>client_cert_issuer = REGEX</code></td>
+<td>403 unless the verified certificate's subject / issuer DN matches</td>
+</tr>
+<tr>
+<td><code>auth_request = URI | off</code></td>
+<td>A subrequest to <code>URI</code> decides (<a href="security.html#auth-request">more</a>)</td>
+</tr>
+<tr>
+<td><code>auth_request_set = $NAME VALUE</code></td>
+<td>Set a variable from the auth answer (<code>$upstream_http_x_user</code>)</td>
+</tr>
+<tr>
+<td><code>internal = on</code></td>
+<td>Only subrequests and internal redirects reach this location</td>
+</tr>
+<tr>
+<td><code>cgi = on</code></td>
+<td>Run CGI scripts from <code>root</code> / <code>alias</code> (<a href="fastcgi-cgi.html#cgi-scripts">more</a>). Off unless set here; never inherited</td>
+</tr>
+<tr>
+<td><code>cgi_extensions = EXT [EXT...]</code></td>
+<td>Only files with these extensions run (<code>cgi py pl</code>); other files are served as static files</td>
+</tr>
+<tr>
+<td><code>cgi_index = FILE</code></td>
+<td>Script for a directory request (<code>index.cgi</code>)</td>
+</tr>
+<tr>
+<td><code>cgi_timeout = TIME</code></td>
+<td>Silence allowed from a script before it is killed and the request gets a 504. Default <code>60s</code></td>
+</tr>
+<tr>
+<td><code>cgi_param = NAME VALUE</code></td>
+<td>An extra environment variable for the scripts (variables allowed)</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>proxy_pass</code></strong> targets:</p>
+<ul>
+<li><code>http://NAME</code> / <code>https://NAME</code>, where <code>NAME</code> is an <code>[upstream]</code>;</li>
+<li><code>http://host:port</code>, <code>https://host:port</code>, or <code>unix:/path/to.sock</code>;</li>
+<li>with a URI part (<code>http://backend/v2/</code>), the location's prefix is
+  replaced by it, as in nginx: with <code>[location /api/]</code> and
+  <code>proxy_pass = http://backend/v2/</code>, <code>/api/users</code> goes upstream as
+  <code>/v2/users</code>. Without one, the path is passed unchanged. In a regex
+  location the URI part replaces the whole path.</li>
+</ul>
+<p>The upstream gets <code>X-Forwarded-For</code>, <code>X-Real-IP</code>, <code>X-Forwarded-Proto</code> and
+<code>X-Forwarded-Host</code> unless <code>proxy_set_header</code> overrides them. Request
+bodies are passed on. Large or unknown-length responses are streamed back
+over HTTP/1.1, and buffered over HTTP/2 and HTTP/3. A request that fails
+to connect moves on to the next peer; one that fails after it was sent is
+retried only for GET, HEAD and OPTIONS.</p>
+<p><strong>Caching</strong> stores GET responses: 200, plus the codes <code>proxy_cache_valid</code>
+lists, never 206 or 304. Responses with <code>Set-Cookie</code>, <code>Cache-Control:
+private / no-store / no-cache</code>, or a <code>Vary</code> other than <code>Accept-Encoding</code>
+are not stored. Requests with <code>Authorization</code>, <code>Range</code>, <code>If-None-Match</code>
+or <code>If-Modified-Since</code> bypass the cache. The upstream's <code>s-maxage</code> /
+<code>max-age</code> wins over <code>proxy_cache_valid</code>. <code>$upstream_cache_status</code> is
+<code>HIT</code>, <code>MISS</code>, <code>EXPIRED</code>, <code>STALE</code>, <code>UPDATING</code> or <code>BYPASS</code>.</p>
+<p><strong>FastCGI</strong> sends the usual CGI parameters. <code>SCRIPT_FILENAME</code> is <code>root</code> +
+the script path, <code>DOCUMENT_ROOT</code> is <code>root</code>, and <code>HTTPS</code>, <code>REMOTE_USER</code> and
+<code>HTTP_*</code> are passed. Responses over 1 MB are streamed.</p>
+
+            <h2 id="other-sections">Other sections</h2>
+            <h3 id="cache-name">[cache NAME]</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>path</code></td>
+<td>(required)</td>
+<td>Directory for the cache files</td>
+</tr>
+<tr>
+<td><code>max_size</code></td>
+<td><code>100M</code></td>
+<td>The master removes the least recently used entries above this</td>
+</tr>
+<tr>
+<td><code>inactive</code></td>
+<td><code>10m</code></td>
+<td>Entries not used for this long are removed</td>
+</tr>
+</tbody>
+</table>
+            <h3 id="limit-req-zone-name">[limit_req_zone NAME]</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rate</code></td>
+<td>(required)</td>
+<td><code>10r/s</code> or <code>600r/m</code></td>
+</tr>
+<tr>
+<td><code>key</code></td>
+<td><code>$remote_addr</code></td>
+<td>What is counted (any variables: <code>$http_x_api_key</code>, <code>$server_name$remote_addr</code>)</td>
+</tr>
+</tbody>
+</table>
+            <p><code>[upstream]</code> is on <a href="proxy.html#upstreams">Proxying</a>, <code>[map]</code> and <code>[geo]</code> on <a href="routing.html#maps">Virtual Hosts &amp; Locations</a>, <code>[stream]</code> on <a href="proxy.html#streams">Proxying</a>.</p>
+
+            <h2 id="variables">Variables</h2>
+<p>Usable in <code>return</code>, <code>rewrite</code>, <code>add_header</code>, <code>proxy_pass</code>,
+<code>proxy_set_header</code>, <code>proxy_cache_key</code>, <code>fastcgi_param</code>, <code>try_files</code>,
+<code>root</code>/<code>alias</code>, <code>limit_req_zone key</code>, <code>[map]</code> sources and <code>log.format</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$uri</code>, <code>$document_uri</code></td>
+<td>The normalised path (after rewrites)</td>
+</tr>
+<tr>
+<td><code>$request_uri</code></td>
+<td>The path and query string as requested (rewrites, <code>try_files</code> and index files change <code>$uri</code>, not this)</td>
+</tr>
+<tr>
+<td><code>$args</code>, <code>$query_string</code>, <code>$is_args</code></td>
+<td>Query string; <code>?</code> if there is one</td>
+</tr>
+<tr>
+<td><code>$arg_NAME</code></td>
+<td>A query parameter</td>
+</tr>
+<tr>
+<td><code>$http_NAME</code></td>
+<td>A request header (<code>$http_user_agent</code>, <code>$http_x_forwarded_for</code>)</td>
+</tr>
+<tr>
+<td><code>$cookie_NAME</code></td>
+<td>A cookie</td>
+</tr>
+<tr>
+<td><code>$host</code>, <code>$server_name</code>, <code>$server_port</code></td>
+<td>Host (without port), the vhost's first name, the local port</td>
+</tr>
+<tr>
+<td><code>$scheme</code>, <code>$https</code>, <code>$server_protocol</code></td>
+<td><code>http</code>/<code>https</code>, <code>on</code> or empty, <code>HTTP/1.1</code> / <code>HTTP/2.0</code> / <code>HTTP/3</code></td>
+</tr>
+<tr>
+<td><code>$request_method</code>, <code>$request</code></td>
+<td>Method; the request line</td>
+</tr>
+<tr>
+<td><code>$remote_addr</code>, <code>$remote_port</code>, <code>$remote_user</code></td>
+<td>Client (after <code>trusted_proxies</code>), port, basic-auth user</td>
+</tr>
+<tr>
+<td><code>$content_type</code>, <code>$content_length</code>, <code>$request_length</code></td>
+<td>Request body details</td>
+</tr>
+<tr>
+<td><code>$request_id</code></td>
+<td>The request's ID (also <code>X-Request-Id</code>)</td>
+</tr>
+<tr>
+<td><code>$1</code> ... <code>$9</code></td>
+<td>Groups of the regex location, or of the last matching rewrite</td>
+</tr>
+<tr>
+<td><code>$status</code>, <code>$body_bytes_sent</code>, <code>$bytes_sent</code>, <code>$request_time</code></td>
+<td>Response (in <code>log.format</code> and <code>add_header</code>)</td>
+</tr>
+<tr>
+<td><code>$upstream_addr</code>, <code>$upstream_status</code>, <code>$upstream_response_time</code>, <code>$upstream_cache_status</code></td>
+<td>Proxying details</td>
+</tr>
+<tr>
+<td><code>$time_local</code>, <code>$time_iso8601</code>, <code>$msec</code></td>
+<td>Time</td>
+</tr>
+<tr>
+<td><code>$ssl_client_verify</code>, <code>$ssl_client_s_dn</code>, <code>$ssl_client_i_dn</code>, <code>$ssl_client_serial</code>, <code>$ssl_client_fingerprint</code>, <code>$ssl_client_fingerprint_sha256</code>, <code>$ssl_client_cert</code>, <code>$ssl_client_escaped_cert</code>, <code>$ssl_client_v_start</code>, <code>$ssl_client_v_end</code></td>
+<td>The client certificate (<a href="security.html#client-certs">more</a>)</td>
+</tr>
+<tr>
+<td><code>$upstream_http_NAME</code></td>
+<td>A header of the auth answer (in <code>auth_request_set</code>), else of the proxied response</td>
+</tr>
+<tr>
+<td><code>$NAME</code></td>
+<td>A <code>[map]</code> or <code>[geo]</code> variable, or one set by <code>auth_request_set</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>$sent_http_NAME</code> (response headers) is not supported and is always empty.</p>
+<p>In <code>log.format</code>, client-supplied values are escaped, so a request cannot
+forge a log line.</p>
+
+            <h2 id="complete-configurations">Complete configurations</h2>
+<h4>An application behind its own TLS, with HTTP/2 and HTTP/3</h4>
+<pre><code><span class="keyword">[server]</span>
+<span class="func">host</span> = ::
+<span class="func">port</span> = 80
+<span class="func">workers</span> = 8
+<span class="func">loop_workers</span> = true
+<span class="func">http2</span> = on
+<span class="func">http3</span> = on
+<span class="func">user</span> = www-data
+<span class="func">pid_file</span> = /run/cannoli.pid
+<span class="func">health_path</span> = /healthz
+
+<span class="keyword">[ssl]</span>
+<span class="func">enabled</span> = 1
+<span class="func">port</span> = 443
+<span class="func">cert</span> = /etc/letsencrypt/live/example.com/fullchain.pem
+<span class="func">key</span> = /etc/letsencrypt/live/example.com/privkey.pem
+
+<span class="keyword">[app]</span>
+<span class="func">library</span> = /srv/app/app.so
+
+<span class="keyword">[headers]</span>
+<span class="func">Strict-Transport-Security</span> = max-age=31536000
+<span class="func">X-Content-Type-Options</span> = nosniff
+
+<span class="keyword">[log]</span>
+<span class="func">access_file</span> = /var/log/cannoli/access.log
+<span class="func">error_file</span> = /var/log/cannoli/error.log
+<span class="func">rotate_size</span> = 100M
+
+<span class="keyword">[location /assets/]</span>
+<span class="func">alias</span> = /srv/app/public/
+<span class="func">expires</span> = 7d
+<span class="func">compress</span> = on</code></pre>
+<h4>A reverse proxy for two sites</h4>
+<pre><code><span class="keyword">[server]</span>
+<span class="func">port</span> = 80
+<span class="func">workers</span> = 4
+<span class="func">loop_workers</span> = true
+
+<span class="keyword">[ssl]</span>
+<span class="func">enabled</span> = 1
+<span class="func">cert</span> = /etc/ssl/default.pem
+<span class="func">key</span> = /etc/ssl/default.key
+
+<span class="keyword">[upstream shop]</span>
+<span class="func">server</span> = 10.0.1.10:8080
+<span class="func">server</span> = 10.0.1.11:8080
+least_conn
+<span class="func">health_check</span> = /health interval=5s
+
+<span class="keyword">[cache pages]</span>
+<span class="func">path</span> = /var/cache/cannoli
+<span class="func">max_size</span> = 2G
+
+<span class="keyword">[limit_req_zone perip]</span>
+<span class="func">rate</span> = 20r/s
+
+<span class="keyword">[vhost shop.example.com]</span>
+<span class="func">default</span> = 1
+<span class="func">cert</span> = /etc/ssl/shop.pem
+<span class="func">key</span> = /etc/ssl/shop.key
+
+<span class="keyword">[location /]</span>
+<span class="func">host</span> = shop.example.com
+<span class="func">proxy_pass</span> = http://shop
+<span class="func">proxy_cache</span> = pages
+<span class="func">proxy_cache_valid</span> = 200 5m
+<span class="func">proxy_cache_use_stale</span> = error timeout updating
+<span class="func">limit_req</span> = zone=perip burst=40
+
+<span class="keyword">[location / &gt; /admin/]</span>             <span class="comment"># inherits the limit, not the handler or the cache</span>
+<span class="func">allow</span> = 10.0.0.0/8
+<span class="func">deny</span> = all
+<span class="func">proxy_pass</span> = http://shop
+
+<span class="keyword">[vhost blog.example.com]</span>
+<span class="func">cert</span> = /etc/ssl/blog.pem
+<span class="func">key</span> = /etc/ssl/blog.key
+<span class="func">root</span> = /srv/blog
+<span class="func">try_files</span> = <span class="sigil">$uri</span> <span class="sigil">$uri</span>/index.html =404
+
+<span class="keyword">[location ~ \.php$]</span>
+<span class="func">host</span> = blog.example.com
+<span class="func">try_files</span> = <span class="sigil">$uri</span> =404
+<span class="func">fastcgi_pass</span> = unix:/run/php/php-fpm.sock</code></pre>
+<h4>A static site</h4>
+<pre><code><span class="keyword">[server]</span>
+<span class="func">port</span> = 8080
+
+<span class="keyword">[static]</span>
+<span class="func">root</span> = /srv/www
+<span class="func">cache_max_age</span> = 3600</code></pre>
+
+            <h2 id="differences-from-nginx">Differences from nginx</h2>
+<ul>
+<li>Rewrites run after access rules, auth and rate limits, and a request
+  rewritten into another location goes through that location's checks.</li>
+<li>Without <code>default = 1</code>, a request for an unknown host gets no vhost (the
+  global locations), not the first vhost.</li>
+<li>A vhost's own locations are searched before the global ones, even when
+  a global location is a longer prefix.</li>
+<li>Nesting is written <code>[location OUTER &gt; INNER]</code>, not as nested blocks.</li>
+<li><code>limit_req</code> delays requests within the burst only in loop workers.</li>
+<li>The cache does not answer conditional requests itself (they go to the
+  upstream).</li>
+<li>There is no scripting in the configuration; use a <code>library</code>.</li>
+<li>Client certificate rules (<code>require_client_cert</code>, <code>client_cert_subject</code>,
+  <code>client_cert_issuer</code>) are per location; nginx only has
+  <code>ssl_verify_client</code> per server and leaves the rest to <code>if</code> / <code>map</code>.</li>
+<li><code>$upstream_http_NAME</code> in <code>auth_request_set</code> is the auth answer's header,
+  as in nginx; elsewhere it is the proxied response's.</li>
+</ul>
+
+            <div class="page-nav">
+                <a href="deployment.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">Deployment & Operations</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

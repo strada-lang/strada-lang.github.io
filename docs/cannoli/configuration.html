@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configuration File - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html" class="active">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / Configuration File
+            </div>
+
+<h1>Configuration <span>File</span></h1>
+            <p class="subtitle">One INI-style file configures the server: its settings, and an nginx-like set of virtual hosts, locations, upstreams and caches.</p>
+
+<pre><code>cannoli -c /etc/cannoli/cannoli.conf         <span class="comment"> # run with it</span>
+cannoli -t -c /etc/cannoli/cannoli.conf      <span class="comment"> # check it and exit (0 = valid)</span>
+kill -HUP $(cat /run/cannoli.pid)            <span class="comment"> # reload it while running</span></code></pre>
+            <p>Everything in the file is optional. Without one, Cannoli listens on port 8080 with five workers and gives every request to the application.</p>
+
+            <h2 id="a-typical-file">A typical file</h2>
+<pre><code><span class="keyword">[server]</span>
+<span class="func">port</span> = 80
+<span class="func">workers</span> = 8
+<span class="func">loop_workers</span> = true<span class="comment">                 # many connections per worker</span>
+<span class="func">user</span> = www-data<span class="comment">                     # drop privileges after binding</span>
+<span class="func">pid_file</span> = /run/cannoli.pid
+<span class="func">health_path</span> = /healthz
+<span class="func">trusted_proxies</span> = 10.0.0.0/8<span class="comment">        # believe X-Forwarded-For from the load balancer</span>
+<span class="func">http2</span> = on
+
+<span class="keyword">[ssl]</span>
+<span class="func">enabled</span> = 1
+<span class="func">port</span> = 443
+<span class="func">cert</span> = /etc/letsencrypt/live/example.com/fullchain.pem
+<span class="func">key</span> = /etc/letsencrypt/live/example.com/privkey.pem
+
+<span class="keyword">[headers]</span>                           <span class="comment"># on every response</span>
+<span class="func">Strict-Transport-Security</span> = max-age=31536000
+<span class="func">X-Content-Type-Options</span> = nosniff
+
+<span class="keyword">[log]</span>
+<span class="func">access_file</span> = /var/log/cannoli/access.log
+<span class="func">error_file</span> = /var/log/cannoli/error.log
+<span class="func">rotate_size</span> = 100M
+<span class="func">format</span> = &#x27;<span class="sigil">$remote_addr</span> &quot;<span class="sigil">$request</span>&quot; <span class="sigil">$status</span> <span class="sigil">$body_bytes_sent</span> <span class="sigil">$request_time</span>&#x27;
+
+<span class="keyword">[app]</span>
+<span class="func">library</span> = /srv/app/app.so<span class="comment">           # the application</span>
+
+<span class="keyword">[location /assets/]</span>                 <span class="comment"># files, before the application sees the request</span>
+<span class="func">alias</span> = /srv/app/public/
+<span class="func">expires</span> = 30d
+<span class="func">compress</span> = on
+
+<span class="keyword">[location /admin/]</span>                  <span class="comment"># the application&#x27;s admin pages, office only</span>
+<span class="func">allow</span> = 192.168.1.0/24
+<span class="func">deny</span> = all</code></pre>
+
+            <p>Sections without an argument (<code>[server]</code>, <code>[ssl]</code>, ...) hold settings. Sections with one (<code>[location /x/]</code>, <code>[vhost example.com]</code>, <code>[upstream api]</code>) are ordered blocks like nginx's, described in <a href="routing.html">Virtual Hosts &amp; Locations</a>, <a href="proxy.html">Proxying</a> and <a href="caching.html">Caching</a>.</p>
+
+            <h2 id="the-file-format">The file format</h2>
+<pre><code><span class="comment"># a comment</span>
+<span class="keyword">[server]</span>
+<span class="func">port</span> = 8080<span class="comment">            # a comment after a value</span>
+<span class="func">workers</span> = 4
+
+<span class="keyword">[location /api/]</span>       <span class="comment"># a section with an argument</span>
+<span class="func">proxy_pass</span> = http://127.0.0.1:9000
+allow 10.0.0.0/8<span class="comment">       # directives may also be written nginx style</span>
+deny all</code></pre>
+<ul>
+<li><strong>Keys and section names are lowercase</strong> (<code>[server]</code>, <code>port</code>).</li>
+<li><strong>Values</strong> run to the end of the line. A <code>#</code> starts a comment at the
+  start of a line, or after whitespace following a value. A <code>#</code> inside a
+  value (<code>a#b</code>, a password hash, a URL fragment) is kept, and a quoted
+  value is taken verbatim. The first <code>=</code> on a line separates key and value,
+  so values may contain <code>=</code> (<code>limit_req = zone=api burst=20</code>).</li>
+<li><strong>Booleans</strong>: <code>1</code>/<code>0</code>, <code>true</code>/<code>false</code>, <code>yes</code>/<code>no</code>, <code>on</code>/<code>off</code>.</li>
+<li><strong>Durations</strong> (in <code>[location]</code>, <code>[upstream]</code>, <code>[cache]</code>, <code>[stream]</code>):
+  <code>500ms</code>, <code>30s</code>, <code>5m</code>, <code>2h</code>, <code>7d</code>; a bare number is seconds. The
+  <code>[server]</code> timeouts are plain seconds.</li>
+<li><strong>Sizes</strong>: bytes, or with a <code>K</code>, <code>M</code> or <code>G</code> suffix where noted
+  (<code>log.rotate_size = 50M</code>, <code>client_max_body_size = 20M</code>,
+  <code>[cache] max_size = 1G</code>).</li>
+<li><strong>Two kinds of section.</strong> A section without an argument (<code>[server]</code>,
+  <code>[ssl]</code>, <code>[log]</code>, ...) is a set of settings: a key given twice keeps its
+  last value. A section with an argument (<code>[location /api/]</code>,
+  <code>[vhost example.com]</code>, <code>[upstream backend]</code>, ...) is an ordered block,
+  like an nginx block. Its keys may repeat (<code>allow</code>, <code>server</code>,
+  <code>add_header</code>, <code>rewrite</code>, ...) and their order matters, and the order of
+  the blocks in the file matters too (regex locations are tried in file
+  order).</li>
+<li><strong>Bare directives</strong>: inside a block, a line without <code>=</code> is read as
+  <code>name value</code> (<code>deny all</code>, <code>least_conn</code>). The line must contain no <code>=</code>
+  at all, not even in a comment after it: the first <code>=</code> always splits key
+  and value.</li>
+<li><strong>Command-line options win.</strong> <code>-p</code>, <code>-h</code>, <code>-w</code>, <code>--ssl</code> (and
+  <code>--ssl-cert</code>/<code>--ssl-key</code>), <code>--http2</code>, <code>--http3</code>, <code>--static</code>, <code>--listing</code>,
+  <code>--fastcgi</code>, <code>--socket</code>, <code>--cgi</code>, <code>--no-keep-alive</code> and <code>-l</code> override the
+  file, wherever they appear on the command line.</li>
+<li><strong>Checking.</strong> <code>cannoli -t -c FILE</code> reports every problem it finds (bad
+  values, unknown sections and directives, bad regexes, locations that
+  name missing zones, caches or upstreams, unreadable certificates and
+  password files), with file and line numbers, and exits 1. The server
+  runs the same checks at startup and on every reload.</li>
+</ul>
+
+            <h2 id="server-settings">Server settings</h2>
+            <p>Defaults are the values used when a key is absent.</p>
+<h4><code>[server]</code></h4>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>host</code></td>
+<td><code>::</code></td>
+<td>Address to bind (<code>::</code> is IPv4 and IPv6, <code>0.0.0.0</code>, <code>127.0.0.1</code>, <code>::1</code>, a literal address). Also used by the TLS and HTTP/3 listeners</td>
+</tr>
+<tr>
+<td><code>port</code></td>
+<td><code>8080</code></td>
+<td>HTTP port</td>
+</tr>
+<tr>
+<td><code>workers</code></td>
+<td><code>5</code></td>
+<td>Worker processes</td>
+</tr>
+<tr>
+<td><code>loop_workers</code></td>
+<td><code>false</code></td>
+<td>Event-loop workers: each runs many connections as green tasks, so slow clients and long-lived connections do not hold a whole process</td>
+</tr>
+<tr>
+<td><code>loop_acceptors</code></td>
+<td><code>2</code></td>
+<td>Accept tasks per loop worker</td>
+</tr>
+<tr>
+<td><code>max_requests</code></td>
+<td><code>1000</code></td>
+<td>Recycle a worker after this many requests (0: never)</td>
+</tr>
+<tr>
+<td><code>backlog</code></td>
+<td><code>128</code></td>
+<td>Listen backlog</td>
+</tr>
+<tr>
+<td><code>timeout</code></td>
+<td><code>30</code></td>
+<td>Seconds of silence allowed while reading a request</td>
+</tr>
+<tr>
+<td><code>header_timeout</code></td>
+<td><code>20</code></td>
+<td>The whole header block (and a TLS handshake) must arrive within this</td>
+</tr>
+<tr>
+<td><code>body_min_rate</code></td>
+<td><code>1024</code></td>
+<td>After <code>timeout</code> seconds, a body must average at least this many bytes/s (0: off)</td>
+</tr>
+<tr>
+<td><code>write_timeout</code></td>
+<td>= <code>timeout</code></td>
+<td>A response write that makes no progress for this long is dropped</td>
+</tr>
+<tr>
+<td><code>keep_alive</code></td>
+<td><code>true</code></td>
+<td>Persistent connections</td>
+</tr>
+<tr>
+<td><code>keep_alive_timeout</code></td>
+<td><code>2</code></td>
+<td>Idle seconds between requests on a kept-alive connection</td>
+</tr>
+<tr>
+<td><code>keep_alive_requests</code></td>
+<td><code>100</code></td>
+<td>Requests per connection before it is closed (0: no limit)</td>
+</tr>
+<tr>
+<td><code>handler_timeout</code></td>
+<td><code>60</code></td>
+<td>A worker whose handler makes no progress for this long is killed and replaced (0: never). In a loop worker it watches the event loop</td>
+</tr>
+<tr>
+<td><code>shutdown_timeout</code></td>
+<td><code>10</code></td>
+<td>Seconds a stopping (SIGTERM) or retiring (SIGHUP) worker gets before SIGKILL</td>
+</tr>
+<tr>
+<td><code>max_body_size</code></td>
+<td><code>10485760</code></td>
+<td>Largest request body (bytes), 413 above it. <code>client_max_body_size</code> can lower it per location</td>
+</tr>
+<tr>
+<td><code>max_header_size</code></td>
+<td><code>8192</code></td>
+<td>Largest header block (bytes), 431 above it</td>
+</tr>
+<tr>
+<td><code>body_spool_size</code></td>
+<td><code>1048576</code></td>
+<td>Bodies larger than this are received into a temporary file, not memory (0: never)</td>
+</tr>
+<tr>
+<td><code>body_spool_dir</code></td>
+<td><code>$TMPDIR</code> or <code>/tmp</code></td>
+<td>Where</td>
+</tr>
+<tr>
+<td><code>body_in_memory</code></td>
+<td><code>true</code></td>
+<td><code>false</code>: a spooled body is handed to the handler as a file (<code>$c-&gt;body_file()</code>)</td>
+</tr>
+<tr>
+<td><code>sendfile</code></td>
+<td><code>true</code></td>
+<td>Static files over plain HTTP go out with <code>sendfile(2)</code></td>
+</tr>
+<tr>
+<td><code>aio</code></td>
+<td><code>false</code></td>
+<td>Loop workers read large static files on helper threads</td>
+</tr>
+<tr>
+<td><code>http2</code></td>
+<td><code>false</code></td>
+<td>HTTP/2 on the TLS port (ALPN <code>h2</code>); needs a build with nghttp2</td>
+</tr>
+<tr>
+<td><code>http2_cleartext</code></td>
+<td><code>false</code></td>
+<td>Also HTTP/2 without TLS, with prior knowledge (h2c)</td>
+</tr>
+<tr>
+<td><code>http3</code></td>
+<td><code>false</code></td>
+<td>HTTP/3 (QUIC) on the TLS port over UDP; needs <code>[ssl]</code> and a build with HTTP/3</td>
+</tr>
+<tr>
+<td><code>http3_workers</code></td>
+<td><code>1</code></td>
+<td>QUIC processes</td>
+</tr>
+<tr>
+<td><code>pid_file</code></td>
+<td></td>
+<td>Write the master's PID here</td>
+</tr>
+<tr>
+<td><code>user</code>, <code>group</code></td>
+<td></td>
+<td>Drop to this user/group after binding ports and loading keys (when started as root)</td>
+</tr>
+<tr>
+<td><code>trusted_proxies</code></td>
+<td></td>
+<td>Addresses/networks whose <code>X-Forwarded-For</code>, <code>X-Forwarded-Proto</code>, <code>X-Real-IP</code> and <code>X-Request-Id</code> are believed</td>
+</tr>
+<tr>
+<td><code>request_id</code></td>
+<td><code>true</code></td>
+<td>Send <code>X-Request-Id</code> (generated, or a trusted proxy's)</td>
+</tr>
+<tr>
+<td><code>tokens</code></td>
+<td><code>true</code></td>
+<td>Send <code>Server: Cannoli/1.0</code></td>
+</tr>
+<tr>
+<td><code>health_path</code></td>
+<td></td>
+<td>A path (e.g. <code>/healthz</code>) answered with 200 and a JSON summary before anything else</td>
+</tr>
+<tr>
+<td><code>rate_limit</code></td>
+<td><code>0</code></td>
+<td>Requests per <code>rate_limit_window</code> per client address, across all workers (0: off); 429 above it</td>
+</tr>
+<tr>
+<td><code>rate_limit_window</code></td>
+<td><code>1</code></td>
+<td>Seconds</td>
+</tr>
+<tr>
+<td><code>max_connections_per_ip</code></td>
+<td><code>0</code></td>
+<td>Concurrent connections per client address (0: no limit)</td>
+</tr>
+<tr>
+<td><code>http</code></td>
+<td><code>true</code></td>
+<td><code>false</code>: no listener at all, only the ticker processes</td>
+</tr>
+<tr>
+<td><code>tick_interval</code></td>
+<td><code>30</code></td>
+<td>Seconds between <code>cannoli_tick()</code> calls in the ticker (0: no ticker)</td>
+</tr>
+<tr>
+<td><code>tick_max</code></td>
+<td><code>1000</code></td>
+<td>Ticks before the ticker process is replaced</td>
+</tr>
+<tr>
+<td><code>tickers</code></td>
+<td><code>1</code></td>
+<td>Ticker processes</td>
+</tr>
+</tbody>
+</table>
+<h4><code>[ssl]</code></h4>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td><code>false</code></td>
+<td>An HTTPS listener (also <code>--ssl</code>)</td>
+</tr>
+<tr>
+<td><code>port</code></td>
+<td><code>443</code></td>
+<td>Its port (HTTP/3 uses the same number over UDP)</td>
+</tr>
+<tr>
+<td><code>cert</code>, <code>key</code></td>
+<td></td>
+<td>PEM certificate (the full chain, e.g. <code>fullchain.pem</code>) and key. Vhosts can have their own (<a href="routing.html#vhosts">more</a>)</td>
+</tr>
+<tr>
+<td><code>only</code></td>
+<td><code>false</code></td>
+<td>No plain HTTP listener</td>
+</tr>
+<tr>
+<td><code>min_version</code></td>
+<td><code>1.2</code></td>
+<td><code>1.2</code> or <code>1.3</code></td>
+</tr>
+<tr>
+<td><code>ciphers</code></td>
+<td>ECDHE + AES-GCM / ChaCha20</td>
+<td>TLS 1.2 cipher list (OpenSSL syntax)</td>
+</tr>
+<tr>
+<td><code>ciphersuites</code></td>
+<td>OpenSSL's</td>
+<td>TLS 1.3 suites</td>
+</tr>
+<tr>
+<td><code>ocsp_response</code></td>
+<td></td>
+<td>A DER OCSP response file to staple</td>
+</tr>
+<tr>
+<td><code>verify_client</code></td>
+<td><code>off</code></td>
+<td>Client certificates (<a href="security.html#client-certs">more</a>): <code>optional</code> asks for one and verifies it, and locations decide; <code>on</code> also refuses every HTTPS request without a verified one (400). Also over HTTP/2 and HTTP/3</td>
+</tr>
+<tr>
+<td><code>client_ca</code></td>
+<td></td>
+<td>PEM file with the CAs that sign client certificates (required with <code>verify_client</code>)</td>
+</tr>
+<tr>
+<td><code>client_crl</code></td>
+<td></td>
+<td>PEM file with certificate revocation lists. Every CA in a chain then needs a CRL</td>
+</tr>
+<tr>
+<td><code>verify_depth</code></td>
+<td><code>1</code></td>
+<td>How many intermediate CAs a client chain may have</td>
+</tr>
+</tbody>
+</table>
+<h4><code>[headers]</code></h4>
+<p>Default response headers: each <code>Name = value</code> is added to every response
+that does not set that header itself.</p>
+<pre><code><span class="keyword">[headers]</span>
+<span class="func">X-Content-Type-Options</span> = nosniff
+<span class="func">Strict-Transport-Security</span> = max-age=31536000</code></pre>
+<p>With HTTP/3 on, <code>Alt-Svc</code> is added here automatically (set it yourself to
+override).</p>
+<h4><code>[log]</code></h4>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>level</code></td>
+<td><code>info</code></td>
+<td><code>error</code>, <code>warn</code>, <code>info</code> or <code>debug</code></td>
+</tr>
+<tr>
+<td><code>error_file</code></td>
+<td></td>
+<td>Error log file (errors also go to stderr)</td>
+</tr>
+<tr>
+<td><code>access_file</code></td>
+<td></td>
+<td>Access log file. Without one, access lines are only printed with <code>--debug</code> or <code>to_stdout = 1</code></td>
+</tr>
+<tr>
+<td><code>to_stdout</code></td>
+<td><code>0</code></td>
+<td><code>1</code>: access lines to stdout too (what <code>--debug</code> sets)</td>
+</tr>
+<tr>
+<td><code>format</code></td>
+<td>Combined Log Format + duration</td>
+<td>Access log line with variables (<a href="reference.html#variables">more</a>): <code>'$remote_addr "$request" $status $body_bytes_sent $request_time'</code></td>
+</tr>
+<tr>
+<td><code>rotate_size</code></td>
+<td><code>0</code></td>
+<td>Rotate a file when it reaches this size (<code>50M</code>; 0: off)</td>
+</tr>
+<tr>
+<td><code>rotate_keep</code></td>
+<td><code>5</code></td>
+<td>Rotated files kept</td>
+</tr>
+</tbody>
+</table>
+<h4><code>[static]</code></h4>
+<p>Static-file-server mode: with <code>root</code> set (or <code>--static DIR</code>), every
+request is served from that directory. For static files alongside an
+application, use a <code>[location]</code> with <code>root</code> or <code>alias</code> instead.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>root</code></td>
+<td></td>
+<td>The directory</td>
+</tr>
+<tr>
+<td><code>listing</code></td>
+<td><code>false</code></td>
+<td>Directory listings</td>
+</tr>
+<tr>
+<td><code>cache_max_age</code></td>
+<td><code>0</code></td>
+<td><code>Cache-Control: public, max-age=N</code></td>
+</tr>
+<tr>
+<td><code>gzip</code></td>
+<td><code>true</code></td>
+<td>Compress text files on the fly (256 B to 1 MB)</td>
+</tr>
+<tr>
+<td><code>precompressed</code></td>
+<td><code>true</code></td>
+<td>Serve <code>file.br</code> / <code>file.gz</code> next to a file when the client accepts it</td>
+</tr>
+</tbody>
+</table>
+<h4><code>[app]</code></h4>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>library</code></td>
+<td></td>
+<td>Handler libraries, comma-separated (also <code>-l</code>): compiled <code>.so</code> files, or <code>.strada</code> scripts run in the built-in interpreter. Each request is offered to them in order until one answers</td>
+</tr>
+<tr>
+<td><code>library_prefixes</code></td>
+<td><code>false</code></td>
+<td>The old library interface (a returned string may start with <code>STATUS:</code> / <code>REDIRECT:</code> / <code>RESPONSE:</code>)</td>
+</tr>
+</tbody>
+</table>
+<h4><code>[library]</code></h4>
+<p>Libraries for path prefixes: <code>/prefix = lib.so[:options]</code>. A request
+under the prefix goes to that library, with the rest of the path as
+<code>$c-&gt;path_info()</code>. These are tried before <code>[app] library</code>.</p>
+<pre><code><span class="keyword">[library]</span>
+<span class="func">/api</span> = /srv/app/api.so
+<span class="func">/admin</span> = /srv/app/admin.strada</code></pre>
+<p>A <code>library =</code> directive in a <code>[location]</code> does the same, behind that
+location's access rules.</p>
+<h4><code>[fastcgi]</code> and <code>[cgi]</code></h4>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fastcgi.enabled</code></td>
+<td><code>false</code></td>
+<td>Serve FastCGI instead of HTTP (behind nginx or Apache; also <code>--fastcgi</code>)</td>
+</tr>
+<tr>
+<td><code>fastcgi.socket</code></td>
+<td><code>127.0.0.1:9000</code></td>
+<td><code>host:port</code> or <code>unix:/path</code> (also <code>--socket</code>)</td>
+</tr>
+<tr>
+<td><code>fastcgi.socket_mode</code></td>
+<td><code>0660</code></td>
+<td>Permissions of a Unix socket</td>
+</tr>
+<tr>
+<td><code>cgi.enabled</code></td>
+<td><code>false</code></td>
+<td>Serve one request as a CGI program (also <code>--cgi</code>; automatic when <code>GATEWAY_INTERFACE</code> is set)</td>
+</tr>
+</tbody>
+</table>
+<p>To <em>send</em> requests to a FastCGI server such as PHP-FPM, use
+<code>fastcgi_pass</code> in a <code>[location]</code>.</p>
+<h4><code>[admin]</code></h4>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td><code>false</code></td>
+<td>The admin endpoint</td>
+</tr>
+<tr>
+<td><code>path</code></td>
+<td><code>/__admin</code></td>
+<td><code>PATH</code> (status JSON), <code>PATH/metrics</code> (Prometheus text), <code>PATH/kill</code> (recycle this worker)</td>
+</tr>
+<tr>
+<td><code>allowed_ips</code></td>
+<td><code>127.0.0.1, ::1</code></td>
+<td>Who may use it, by connection address (forwarded headers are never trusted here)</td>
+</tr>
+</tbody>
+</table>
+
+            <h2 id="reloading">Reloading</h2>
+<p><code>SIGHUP</code> re-reads the file. If it does not pass the checks of
+<code>cannoli -t</code>, it is refused and the running configuration kept (the error
+is logged). Otherwise a new generation of workers starts with it, and the
+old ones finish their requests (up to <code>shutdown_timeout</code>) and exit.
+HTTP/3 connections are drained the same way.</p>
+<p>A reload picks up everything except these, which need a restart (a
+warning is logged if they changed):</p>
+<ul>
+<li><code>server.host</code>, <code>server.port</code>, <code>server.backlog</code>, <code>server.loop_workers</code>,
+  <code>server.http</code>, <code>server.user</code>, <code>server.group</code>, <code>server.pid_file</code></li>
+<li><code>ssl.enabled</code>, <code>ssl.only</code>, <code>ssl.port</code></li>
+<li><code>server.http3</code>, <code>server.http3_workers</code></li>
+<li><code>app.library</code>, <code>fastcgi.enabled</code>, <code>fastcgi.socket</code></li>
+<li><code>[stream]</code> listeners</li>
+</ul>
+<p>Certificates (<code>ssl.cert</code>, vhost <code>cert</code>/<code>key</code>, OCSP responses) and the
+client CA and CRL (<code>ssl.client_ca</code>, <code>ssl.client_crl</code>) are loaded again on
+every reload, so renewing them needs only a SIGHUP.</p>
+
+            <p>The complete key-by-key reference, kept with the source, is <a href="https://github.com/strada-lang/cannoli/blob/main/docs/configuration.md">docs/configuration.md</a> in the repository.</p>
+
+            <div class="page-nav">
+                <a href="realtime.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">Streaming & WebSockets</span>
+                </a>
+                <a href="routing.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">Virtual Hosts & Locations</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

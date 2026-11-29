@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FastCGI &amp; CGI - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html" class="active">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / FastCGI &amp; CGI
+            </div>
+
+<h1>FastCGI &amp; <span>CGI</span></h1>
+            <p class="subtitle">Both directions: send requests to PHP-FPM and run CGI scripts, or run your Cannoli application under nginx or Apache.</p>
+
+            <table>
+                <thead><tr><th>You want</th><th>Use</th></tr></thead>
+                <tbody>
+                    <tr><td>PHP (or any FastCGI application) behind Cannoli</td><td><a href="#fastcgi-pass"><code>fastcgi_pass</code></a> in a location</td></tr>
+                    <tr><td>CGI scripts (Perl, Python, shell, ...) behind Cannoli</td><td><a href="#cgi-scripts"><code>cgi = on</code></a> in a location</td></tr>
+                    <tr><td>Your Cannoli application behind nginx or Apache, as FastCGI</td><td><a href="#fastcgi-mode"><code>cannoli --fastcgi</code></a></td></tr>
+                    <tr><td>Your Cannoli application as a CGI program (Apache's <code>cgi-bin</code>)</td><td><a href="#cgi-mode"><code>cannoli --cgi</code></a></td></tr>
+                </tbody>
+            </table>
+
+            <h2 id="fastcgi-pass">PHP and other FastCGI applications</h2>
+<pre><code><span class="keyword">[location /]</span>
+<span class="func">root</span> = /srv/wordpress
+<span class="func">index</span> = index.php index.html
+<span class="func">try_files</span> = <span class="sigil">$uri</span> <span class="sigil">$uri</span>/ /index.php?<span class="sigil">$args</span><span class="comment">      # pretty URLs go to index.php</span>
+
+<span class="keyword">[location ~ \.php$]</span>
+<span class="func">root</span> = /srv/wordpress
+<span class="func">try_files</span> = <span class="sigil">$uri</span> =404<span class="comment">                         # never hand PHP a file that does not exist</span>
+<span class="func">fastcgi_pass</span> = unix:/run/php/php8.3-fpm.sock<span class="comment">  # or 127.0.0.1:9000, or an [upstream]</span>
+<span class="func">fastcgi_param</span> = APP_ENV production
+<span class="func">fastcgi_read_timeout</span> = 60s</code></pre>
+            <ul>
+                <li>The usual CGI parameters are sent: <code>SCRIPT_FILENAME</code> (<code>root</code> + the script path), <code>SCRIPT_NAME</code>, <code>DOCUMENT_ROOT</code>, <code>REQUEST_URI</code>, <code>QUERY_STRING</code>, <code>REQUEST_METHOD</code>, <code>CONTENT_TYPE</code>, <code>CONTENT_LENGTH</code>, <code>REMOTE_ADDR</code>, <code>REMOTE_USER</code>, <code>HTTPS</code>, <code>SERVER_NAME</code>, <code>SERVER_PORT</code>, the request headers as <code>HTTP_*</code>, and the <code>SSL_CLIENT_*</code> values of a <a href="security.html#client-certs">client certificate</a>. <code>HTTP_PROXY</code> is never sent.</li>
+                <li><code>fastcgi_index</code> (default <code>index.php</code>) names the script for a path ending in <code>/</code>.</li>
+                <li>Responses over 1 MB are streamed to the client.</li>
+                <li><code>fastcgi_pass</code> may name an <code>[upstream]</code> to spread requests over several PHP-FPM pools.</li>
+            </ul>
+
+            <h2 id="cgi-scripts">CGI scripts</h2>
+<p>A location runs CGI programs (RFC 3875) only when it says <code>cgi = on</code>. It
+is never inherited, neither by nested locations nor from a vhost, and
+nothing else turns it on. The scripts are the files under <code>root</code> (or
+<code>alias</code>):</p>
+<pre><code><span class="keyword">[location /cgi-bin/]</span>
+<span class="func">alias</span> = /srv/cgi-bin/
+<span class="func">cgi</span> = on
+<span class="func">cgi_timeout</span> = 30s
+<span class="func">cgi_param</span> = APP_ENV production
+
+<span class="keyword">[location /app/]</span>                  <span class="comment"># scripts and static files mixed</span>
+<span class="func">root</span> = /srv/site
+<span class="func">cgi</span> = on
+<span class="func">cgi_extensions</span> = cgi py</code></pre>
+<ul>
+<li><strong>Finding the script.</strong> <code>/cgi-bin/report.cgi/2024/may?x=1</code> runs
+  <code>/srv/cgi-bin/report.cgi</code>, and the path after it, <code>/2024/may</code>, is
+  <code>PATH_INFO</code>. A request for a directory runs <code>cgi_index</code> when it is set,
+  or is refused (403). With <code>cgi_extensions</code>, a directory request is
+  served by the static index instead.</li>
+<li><strong>The environment</strong> is exactly the CGI variables:</li>
+<li><code>GATEWAY_INTERFACE</code>, <code>REQUEST_METHOD</code>, <code>QUERY_STRING</code>, <code>CONTENT_TYPE</code>,
+    <code>CONTENT_LENGTH</code>;</li>
+<li><code>SCRIPT_NAME</code>, <code>SCRIPT_FILENAME</code>, <code>PATH_INFO</code>, <code>PATH_TRANSLATED</code>,
+    <code>DOCUMENT_ROOT</code>, <code>REQUEST_URI</code>;</li>
+<li><code>SERVER_NAME</code>, <code>SERVER_PORT</code>, <code>SERVER_PROTOCOL</code>, <code>SERVER_SOFTWARE</code>,
+    <code>HTTPS</code>;</li>
+<li><code>REMOTE_ADDR</code>, <code>REMOTE_PORT</code>, <code>REMOTE_USER</code>, <code>AUTH_TYPE</code>,
+    <code>REDIRECT_STATUS</code>;</li>
+<li>the request headers as <code>HTTP_*</code>;</li>
+<li><code>PATH=/usr/local/bin:/usr/bin:/bin</code>, and the <code>cgi_param</code>s, which may
+    override any of these.</li>
+</ul>
+<p>Nothing from the server's own environment is passed.
+- <strong>The request body</strong> goes to the script's standard input (also when it
+  was spooled to disk). The script's standard error goes to the server's
+  error output. It runs in its own directory.
+- <strong>The response</strong> is the script's output. Its header block needs
+  <code>Content-Type</code>, <code>Location</code> or <code>Status</code>. <code>Status: 404 Not Found</code> sets the
+  status, and <code>Location</code> without a status gives a 302 redirect, so a local
+  <code>Location</code> is not followed internally. Output over 1 MB is streamed to
+  the client (over HTTP/1.1). Non-parsed-header (<code>nph-</code>) scripts are not
+  supported.
+- <strong>Failures.</strong> A script that stays silent for <code>cgi_timeout</code> is killed,
+  with everything it started (it runs in its own process group), and the
+  client gets a 504. A script that prints no valid header gets a 500, with
+  the reason and exit status in the error log.</p>
+<p><strong>Security.</strong> A CGI script is a program the server runs for anyone who
+can reach the URL, so a location that runs them should be as narrow as
+possible, and should have <code>allow</code>/<code>deny</code> or <code>auth_basic</code> in front of it
+when the scripts are not public. Cannoli refuses (403, with the reason in
+the error log) to run:</p>
+<ul>
+<li>a file that resolves, through symlinks, outside <code>root</code> / <code>alias</code>;</li>
+<li>anything under a hidden path segment (<code>/.git/</code>, <code>/.env</code>);</li>
+<li>a file that is not a regular file, or not executable by the server's
+  user;</li>
+<li>a world-writable script, or one in a world-writable directory;</li>
+<li>any script at all while the worker runs as root (500: set
+  <code>server.user</code>).</li>
+</ul>
+<p>Also:</p>
+<ul>
+<li><code>..</code> cannot reach outside, because paths are normalised before
+  matching.</li>
+<li>Headers whose names contain anything but letters, digits and <code>-</code> (such
+  as <code>X_Forwarded_For</code>, which would pose as <code>HTTP_X_FORWARDED_FOR</code>) are
+  not passed.</li>
+<li>The <code>Proxy</code> header is never passed ("httpoxy"), and neither is
+  <code>Authorization</code>. With <code>auth_basic</code>, the script gets <code>REMOTE_USER</code>
+  instead.</li>
+<li>Without <code>cgi_extensions</code>, every executable file under the location is a
+  script. Use <code>cgi_extensions</code> where scripts and other files share a
+  directory, so that an uploaded file cannot be run because it happens to
+  be executable.</li>
+</ul>
+
+            <h3 id="an-example-script">An example script</h3>
+<pre><code><span class="comment">#!/bin/sh</span>
+<span class="comment"># /srv/cgi-bin/hello.cgi   (chmod 755)</span>
+printf &#x27;Content-Type: text/plain\r\n\r\n&#x27;
+echo &quot;Hello from $(hostname)&quot;
+echo &quot;You asked for: $PATH_INFO?$QUERY_STRING&quot;
+[ -n &quot;$REMOTE_USER&quot; ] &amp;&amp; echo &quot;Signed in as $REMOTE_USER&quot;</code></pre>
+<pre><code>#!/usr/bin/env python3
+# /srv/cgi-bin/form.py   (chmod 755; run with cgi_extensions = py, or in an all-scripts location)
+import os, sys, urllib.parse
+length = int(os.environ.get(&quot;CONTENT_LENGTH&quot;) or 0)
+form = urllib.parse.parse_qs(sys.stdin.read(length))
+print(&quot;Status: 200 OK&quot;)
+print(&quot;Content-Type: text/html; charset=utf-8&quot;)
+print()
+print(&quot;&lt;p&gt;Thanks, %s&lt;/p&gt;&quot; % form.get(&quot;name&quot;, [&quot;stranger&quot;])[0].replace(&quot;&lt;&quot;, &quot;&lt;&quot;))</code></pre>
+
+            <h2 id="fastcgi-mode">Running your application under nginx or Apache (FastCGI)</h2>
+<pre><code>cannoli --fastcgi --socket unix:/run/cannoli/cannoli.sock --library /srv/app/app.so
+cannoli --fastcgi --socket 127.0.0.1:9000 -c /etc/cannoli.conf</code></pre>
+<pre><code># nginx
+location / {
+    fastcgi_pass unix:/run/cannoli/cannoli.sock;
+    fastcgi_keep_conn on;
+    include fastcgi_params;
+}</code></pre>
+<pre><code># Apache (mod_proxy_fcgi)
+ProxyPass &quot;/&quot; &quot;unix:/run/cannoli/cannoli.sock|fcgi://localhost/&quot;</code></pre>
+            <ul>
+                <li>The same workers, libraries, routes and <a href="routing.html">locations</a> run; only the front changes.</li>
+                <li><code>fastcgi.socket</code> is <code>unix:/path</code> (created with <code>fastcgi.socket_mode</code>, default <code>0660</code>, owned by <code>server.user</code>, removed on shutdown) or <code>host:port</code> (default <code>127.0.0.1:9000</code>).</li>
+                <li>Keep TCP on loopback or a private network: FastCGI parameters such as <code>REMOTE_ADDR</code> and <code>HTTPS</code> are trusted as sent by the front-end server.</li>
+                <li><code>pid_file</code>, <code>user</code>/<code>group</code>, <code>max_body_size</code> and the stuck-worker watchdog apply as in standalone mode.</li>
+            </ul>
+
+            <h2 id="cgi-mode">Running your application as a CGI program</h2>
+            <p><code>cannoli --cgi</code> serves exactly one request the old way: it reads it from the CGI environment and standard input, writes the response to standard output, and exits. Any application, compiled or interpreted, can go into <code>cgi-bin</code>:</p>
+<pre><code><span class="comment">#!/bin/sh</span>
+<span class="comment"># /usr/lib/cgi-bin/app.cgi   (chmod +x)</span>
+exec /usr/local/bin/cannoli --cgi --library /srv/app/app.so</code></pre>
+<pre><code># Apache, with mod_cgi or mod_cgid
+ScriptAlias /app /usr/lib/cgi-bin/app.cgi
+# http://host/app/users/7  -&gt;  the application sees the path /users/7</code></pre>
+            <ul>
+                <li>The application sees the path after the script's URL (<code>PATH_INFO</code>); <code>$c->script_name()</code> is the script's own URL, for building links.</li>
+                <li><code>--cgi</code> is implied when the web server sets <code>GATEWAY_INTERFACE</code>, so a program built on <code>Cannoli::App</code> can go into <code>cgi-bin</code> as it is.</li>
+                <li>Startup messages and errors go to standard error (the web server's error log), never into the response.</li>
+                <li>A configuration file works as usual (<code>--cgi -c /etc/cannoli.conf</code>): body limits, <code>[headers]</code>, logging, sessions, templates.</li>
+                <li>Not possible under CGI: WebSockets, and keeping anything in memory between requests. Each request starts a process and loads the application (about 15 ms for a small library).</li>
+            </ul>
+
+            <div class="page-nav">
+                <a href="caching.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">Caching</span>
+                </a>
+                <a href="security.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">Authentication & Access</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

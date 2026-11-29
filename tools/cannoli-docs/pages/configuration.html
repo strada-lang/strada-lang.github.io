@@ -1,0 +1,64 @@
+            <h1>Configuration <span>File</span></h1>
+            <p class="subtitle">One INI-style file configures the server: its settings, and an nginx-like set of virtual hosts, locations, upstreams and caches.</p>
+
+<pre lang="sh">
+cannoli -c /etc/cannoli/cannoli.conf          # run with it
+cannoli -t -c /etc/cannoli/cannoli.conf       # check it and exit (0 = valid)
+kill -HUP $(cat /run/cannoli.pid)             # reload it while running
+</pre>
+            <p>Everything in the file is optional. Without one, Cannoli listens on port 8080 with five workers and gives every request to the application.</p>
+
+            <h2>A typical file</h2>
+<pre lang="ini">
+[server]
+port = 80
+workers = 8
+loop_workers = true                 # many connections per worker
+user = www-data                     # drop privileges after binding
+pid_file = /run/cannoli.pid
+health_path = /healthz
+trusted_proxies = 10.0.0.0/8        # believe X-Forwarded-For from the load balancer
+http2 = on
+
+[ssl]
+enabled = 1
+port = 443
+cert = /etc/letsencrypt/live/example.com/fullchain.pem
+key = /etc/letsencrypt/live/example.com/privkey.pem
+
+[headers]                           # on every response
+Strict-Transport-Security = max-age=31536000
+X-Content-Type-Options = nosniff
+
+[log]
+access_file = /var/log/cannoli/access.log
+error_file = /var/log/cannoli/error.log
+rotate_size = 100M
+format = '$remote_addr "$request" $status $body_bytes_sent $request_time'
+
+[app]
+library = /srv/app/app.so           # the application
+
+[location /assets/]                 # files, before the application sees the request
+alias = /srv/app/public/
+expires = 30d
+compress = on
+
+[location /admin/]                  # the application's admin pages, office only
+allow = 192.168.1.0/24
+deny = all
+</pre>
+
+            <p>Sections without an argument (<code>[server]</code>, <code>[ssl]</code>, ...) hold settings. Sections with one (<code>[location /x/]</code>, <code>[vhost example.com]</code>, <code>[upstream api]</code>) are ordered blocks like nginx's, described in <a href="routing.html">Virtual Hosts &amp; Locations</a>, <a href="proxy.html">Proxying</a> and <a href="caching.html">Caching</a>.</p>
+
+            <h2>The file format</h2>
+<!--md "## 1. The file format" "## 2. How a request is dispatched"-->
+
+            <h2>Server settings</h2>
+            <p>Defaults are the values used when a key is absent.</p>
+<!--md "## 3. Server sections" "## 4. Routing and proxy sections"-->
+
+            <h2 id="reloading">Reloading</h2>
+<!--md "## 6. Reloading" "## 7. Complete examples"-->
+
+            <p>The complete key-by-key reference, kept with the source, is <a href="https://github.com/strada-lang/cannoli/blob/main/docs/configuration.md">docs/configuration.md</a> in the repository.</p>

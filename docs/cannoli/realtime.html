@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Streaming &amp; WebSockets - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html" class="active">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / Streaming &amp; WebSockets
+            </div>
+
+<h1>Streaming &amp; <span>WebSockets</span></h1>
+            <p class="subtitle">Send a response as it is produced, keep connections open, and talk both ways.</p>
+
+            <h2 id="streamed-chunked-responses">Streamed (chunked) responses</h2>
+<pre><code><span class="keyword">func</span> <span class="func">export</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="sigil">$c</span>-&gt;<span class="func">content_type</span>(<span class="string">&quot;text/csv&quot;</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">set_header</span>(<span class="string">&quot;Content-Disposition&quot;</span>, <span class="string">&quot;attachment; filename=orders.csv&quot;</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">start_chunked</span>();
+    <span class="sigil">$c</span>-&gt;<span class="func">write_chunk</span>(<span class="string">&quot;id,total\n&quot;</span>);
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$i</span> = <span class="number">1</span>;
+    <span class="keyword">while</span> (<span class="sigil">$i</span> &lt;= <span class="number">100000</span>) {
+        <span class="keyword">if</span> (<span class="sigil">$c</span>-&gt;<span class="func">write_chunk</span>(<span class="sigil">$i</span> . <span class="string">&quot;,&quot;</span> . (<span class="sigil">$i</span> * <span class="number">3</span>) . <span class="string">&quot;\n&quot;</span>) &lt; <span class="number">0</span>) { <span class="keyword">last</span>; }    <span class="comment"># the client went away</span>
+        <span class="sigil">$i</span> = <span class="sigil">$i</span> + <span class="number">1</span>;
+    }
+    <span class="sigil">$c</span>-&gt;<span class="func">end_chunked</span>();
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}</code></pre>
+            <ul>
+                <li>Each <code>write_chunk</code> goes out at once, so the client sees data while you are still producing it (server-sent events, progress, large exports).</li>
+                <li>Writes are bounded by <code>server.write_timeout</code>. A client that stops reading is dropped instead of holding the worker forever, and <code>write_chunk</code> returns -1 so the loop can stop.</li>
+                <li>Over HTTP/2 and HTTP/3 the same code works; the chunks are collected and sent as one response.</li>
+                <li>The stuck-worker watchdog (<code>server.handler_timeout</code>) counts every chunk as progress.</li>
+            </ul>
+
+            <h3 id="server-sent-events">Server-sent events</h3>
+<pre><code><span class="keyword">func</span> <span class="func">events</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="sigil">$c</span>-&gt;<span class="func">content_type</span>(<span class="string">&quot;text/event-stream&quot;</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">set_header</span>(<span class="string">&quot;Cache-Control&quot;</span>, <span class="string">&quot;no-cache&quot;</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">long_running</span>();                          <span class="comment"># may sit quietly for a while: not a stuck worker</span>
+    <span class="sigil">$c</span>-&gt;<span class="func">start_chunked</span>();
+    <span class="keyword">while</span> (<span class="sigil">$c</span>-&gt;<span class="func">worker_draining</span>() == <span class="number">0</span>) {
+        <span class="keyword">if</span> (<span class="sigil">$c</span>-&gt;<span class="func">write_chunk</span>(<span class="string">&quot;data: &quot;</span> . <span class="func">core::time</span>() . <span class="string">&quot;\n\n&quot;</span>) &lt; <span class="number">0</span>) { <span class="keyword">last</span>; }
+        <span class="func">core::sleep</span>(<span class="number">1</span>);                          <span class="comment"># in a loop worker: Async::Task::sleep(1000), which only parks this task</span>
+    }
+    <span class="sigil">$c</span>-&gt;<span class="func">end_chunked</span>();
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}</code></pre>
+
+            <h2 id="websockets">WebSockets</h2>
+<pre><code><span class="keyword">func</span> <span class="func">chat</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="comment"># &quot;&quot; = same-origin browsers only (the default); &quot;*&quot; = any origin;</span>
+    <span class="comment"># or a list: &quot;https://app.example.com, https://admin.example.com&quot;</span>
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$ws</span> = <span class="sigil">$c</span>-&gt;<span class="func">ws_accept</span>(<span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>);
+    <span class="keyword">if</span> (!<span class="keyword">defined</span>(<span class="sigil">$ws</span>)) {
+        <span class="keyword">if</span> (<span class="sigil">$c</span>-&gt;<span class="func">get_status</span>() == <span class="number">200</span>) { <span class="sigil">$c</span>-&gt;<span class="func">bad_request</span>(<span class="string">&quot;Missing WebSocket headers&quot;</span>); }
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+    }
+    <span class="sigil">$c</span>-&gt;<span class="func">ws_max_message</span>(<span class="number">1048576</span>);                 <span class="comment"># 1 MB, the default</span>
+    <span class="sigil">$c</span>-&gt;<span class="func">ws_send</span>(<span class="string">&quot;welcome&quot;</span>);
+    <span class="keyword">while</span> (<span class="number">1</span>) {
+        <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$msg</span> = <span class="sigil">$c</span>-&gt;<span class="func">ws_recv</span>();          <span class="comment"># {&quot;type&quot; =&gt; &quot;text&quot; | &quot;binary&quot;, &quot;data&quot; =&gt; ...}</span>
+        <span class="keyword">if</span> (!<span class="keyword">defined</span>(<span class="sigil">$msg</span>)) { <span class="keyword">last</span>; }            <span class="comment"># closed, or the peer broke the protocol</span>
+        <span class="keyword">if</span> (<span class="sigil">$msg</span>-&gt;{<span class="string">&quot;type&quot;</span>} eq <span class="string">&quot;text&quot;</span>) { <span class="sigil">$c</span>-&gt;<span class="func">ws_send</span>(<span class="string">&quot;you said: &quot;</span> . <span class="sigil">$msg</span>-&gt;{<span class="string">&quot;data&quot;</span>}); }
+        <span class="keyword">else</span> { <span class="sigil">$c</span>-&gt;<span class="func">ws_send_binary</span>(<span class="sigil">$msg</span>-&gt;{<span class="string">&quot;data&quot;</span>}); }
+        <span class="keyword">if</span> (<span class="sigil">$c</span>-&gt;<span class="func">worker_draining</span>() == <span class="number">1</span>) { <span class="sigil">$c</span>-&gt;<span class="func">ws_close</span>(<span class="number">1001</span>, <span class="string">&quot;server restarting&quot;</span>); <span class="keyword">last</span>; }
+    }
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}</code></pre>
+            <table>
+                <thead><tr><th>Method</th><th>Does</th></tr></thead>
+                <tbody>
+                    <tr><td><code>ws_accept($protocol, $origins)</code></td><td>Complete the upgrade (checks the Origin), or undef</td></tr>
+                    <tr><td><code>ws_recv()</code></td><td>The next message. Answers pings, reassembles fragments, checks UTF-8 in text, enforces the size limit (close 1009) and rejects malformed frames (1002)</td></tr>
+                    <tr><td><code>ws_send($text)</code>, <code>ws_send_binary($bytes)</code>, <code>ws_ping($data)</code></td><td>Send</td></tr>
+                    <tr><td><code>ws_close($code, $reason)</code></td><td>Close politely</td></tr>
+                    <tr><td><code>ws_max_message($bytes)</code></td><td>The largest message accepted</td></tr>
+                </tbody>
+            </table>
+            <p>Use loop workers (<code>loop_workers = true</code>) for many open WebSockets: each connection is a green task costing about 64 KB, and one worker can hold ten thousand. A classic worker gives the whole process to one connection. WebSockets run over HTTP/1.1, including over TLS. Browsers open them on an HTTP/1.1 connection even when the page itself came over HTTP/2 or HTTP/3. Extensions such as permessage-deflate are not supported.</p>
+            <p>In a handler library, use the <code>$c->ws_*</code> methods. To pass WebSockets through to another server, <code>proxy_pass</code> <a href="proxy.html#websockets">tunnels them</a>.</p>
+
+            <h2 id="long-lived-connections-and-restarts">Long-lived connections and restarts</h2>
+            <p>Workers are recycled (<code>max_requests</code>), replaced on a reload (<code>SIGHUP</code>) and stopped on shutdown. A handler that keeps a connection open should check <code>$c->worker_draining()</code> and end the connection when it says 1. The client reconnects and lands on a fresh worker. After <code>server.shutdown_timeout</code> a draining worker is stopped regardless.</p>
+            <p><a href="https://github.com/strada-lang/terminale">Terminale</a>, a web terminal with tabs and persistent sessions, is a Cannoli module built this way.</p>
+
+            <div class="page-nav">
+                <a href="libraries.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">Handler Libraries</span>
+                </a>
+                <a href="configuration.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">Configuration File</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

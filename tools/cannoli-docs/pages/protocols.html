@@ -1,0 +1,104 @@
+            <h1>TLS, HTTP/2 &amp; <span>HTTP/3</span></h1>
+            <p class="subtitle">HTTPS with per-site certificates and OCSP stapling, HTTP/2 over TLS and cleartext, and HTTP/3 over QUIC.</p>
+
+            <h2>HTTPS</h2>
+<pre lang="ini">
+[server]
+port = 80
+
+[ssl]
+enabled = 1
+port = 443
+cert = /etc/letsencrypt/live/example.com/fullchain.pem     # the full chain
+key = /etc/letsencrypt/live/example.com/privkey.pem
+min_version = 1.2                  # or 1.3
+# ciphers = ...                    # TLS 1.2 list (default: ECDHE with AES-GCM / ChaCha20)
+# ciphersuites = ...               # TLS 1.3 suites
+ocsp_response = /etc/ssl/example.ocsp.der
+</pre>
+<pre lang="sh">
+cannoli --ssl --ssl-cert fullchain.pem --ssl-key privkey.pem     # the same from the command line
+cannoli --ssl --ssl-only ...                                     # HTTPS only, no plain listener
+</pre>
+            <ul>
+                <li>The HTTPS listener binds the same <code>host</code> as HTTP (<code>::</code>, both IPv4 and IPv6, by default).</li>
+                <li>The server prefers its own cipher order, renegotiation and compression are off, and handshakes are bounded by <code>header_timeout</code>.</li>
+                <li><strong>Renewal</strong>: certificates (and OCSP responses) are loaded again on <code>SIGHUP</code>, so a certbot deploy hook only has to run <code>systemctl reload cannoli</code>.</li>
+                <li>Keys are read by the master before it drops privileges, so they can stay readable by root only.</li>
+            </ul>
+
+            <h2>Many sites, many certificates (SNI)</h2>
+<pre lang="ini">
+[ssl]
+enabled = 1
+cert = /etc/ssl/default.pem         # for names no vhost claims
+key = /etc/ssl/default.key
+
+[vhost shop.example.com]
+cert = /etc/letsencrypt/live/shop.example.com/fullchain.pem
+key = /etc/letsencrypt/live/shop.example.com/privkey.pem
+ocsp_response = /etc/ssl/shop.ocsp.der
+
+[vhost *.example.org .example.net]
+cert = /etc/ssl/wildcards.pem
+key = /etc/ssl/wildcards.key
+</pre>
+            <p>The name the client asks for in the handshake picks the vhost's certificate: an exact name first, then <code>*.example.org</code> (any subdomain) and <code>.example.net</code> (the domain and its subdomains). Regex vhost names (<code>~...</code>) select a vhost for requests but not a certificate. Over HTTP/3 the certificate is chosen by the names in the certificates themselves, which normally gives the same answer.</p>
+
+            <h3>OCSP stapling</h3>
+            <p><code>ocsp_response</code> (in <code>[ssl]</code> or a vhost) is a DER file with the CA's signed answer for the certificate, sent in the handshake so browsers need not ask the CA. Refresh it regularly and reload:</p>
+<pre lang="sh">
+openssl ocsp -issuer chain.pem -cert cert.pem -url "$(openssl x509 -in cert.pem -noout -ocsp_uri)" \
+        -respout /etc/ssl/example.ocsp.der -noverify
+systemctl reload cannoli
+</pre>
+
+            <h2>HTTP/2</h2>
+<pre lang="ini">
+[server]
+http2 = on                 # offered on the TLS port (ALPN h2)
+http2_cleartext = on       # also HTTP/2 without TLS, with prior knowledge (h2c), e.g. behind a proxy
+</pre>
+            <ul>
+                <li>Needs a build with nghttp2 (<code>libnghttp2-dev</code>; <code>./configure</code> reports it).</li>
+                <li>Requests over HTTP/2 go through exactly the same pipeline, libraries and routes; each stream is a request. nghttp2 handles the protocol's abuse cases (rapid reset, floods).</li>
+                <li>A handler's chunked stream is sent as one response, and WebSockets stay on HTTP/1.1.</li>
+                <li>A classic worker serves one connection at a time, so for many HTTP/2 clients use loop workers.</li>
+            </ul>
+<pre lang="sh">
+curl -sI --http2 https://example.com/ | head -1          # HTTP/2 200
+curl -s --http2-prior-knowledge http://127.0.0.1:8080/   # h2c
+</pre>
+
+            <h2>HTTP/3</h2>
+<pre lang="sh">
+./configure --with-http3=bundled && make                 # builds ngtcp2 + nghttp3 (needs libgnutls28-dev, g++, pkg-config)
+</pre>
+<pre lang="ini">
+[server]
+http3 = on                 # QUIC on the TLS port, over UDP; needs [ssl]
+http3_workers = 2          # QUIC processes (default 1)
+</pre>
+            <ul>
+                <li><strong>Discovery.</strong> HTTPS responses carry <code>Alt-Svc: h3=":443"; ma=86400</code>, which is how browsers learn about HTTP/3; the next connection uses it. Set <code>Alt-Svc</code> in <code>[headers]</code> to change it.</li>
+                <li><strong>Firewall.</strong> Open the TLS port for UDP as well as TCP.</li>
+                <li><strong>Certificates.</strong> The same ones as HTTPS, including vhost certificates by name and <a href="security.html#client-certs">client certificates</a>.</li>
+                <li><strong>Processes.</strong> QUIC runs in processes of their own ("cannoli [quic]"), each with a UDP socket. The kernel keeps a client's packets on one of them. A request becomes the same request as over HTTP/1.1, so locations, libraries and routes all apply.</li>
+                <li><strong>Reload.</strong> <code>SIGHUP</code> starts a fresh generation of QUIC processes; the old one sends GOAWAY, finishes the requests in flight and hands packets it does not recognise to the new one. Turning HTTP/3 on or changing <code>http3_workers</code> needs a restart.</li>
+                <li><strong>Handlers</strong> in a QUIC process run in an event loop, as in a loop worker: one that blocks the process holds up its other connections.</li>
+                <li><strong>Not done:</strong> 0-RTT, address validation with Retry, connection migration between QUIC processes, OCSP stapling and <code>max_connections_per_ip</code> over QUIC.</li>
+            </ul>
+<pre lang="sh">
+curl -sI --http3 https://example.com/ | head -1          # with a curl built with HTTP/3
+# Chrome: chrome --enable-quic --origin-to-force-quic-on=example.com:443
+</pre>
+
+            <h2>TLS to backends</h2>
+            <p><code>proxy_pass = https://...</code> speaks TLS to the backend, without blocking a loop worker during the handshake. <code>proxy_ssl_verify = on</code> checks the backend's certificate against the system's CAs or <code>proxy_ssl_trusted_certificate</code>, for the backend's name or <code>proxy_ssl_name</code>. See <a href="proxy.html">Proxying</a>.</p>
+
+            <h2>Which protocol was used</h2>
+<pre lang="ini">
+[log]
+format = '$remote_addr "$request" $status $request_time $server_protocol'
+</pre>
+            <p><code>$server_protocol</code> (and the request line in <code>$request</code>) is <code>HTTP/1.1</code>, <code>HTTP/2.0</code> or <code>HTTP/3</code>.</p>

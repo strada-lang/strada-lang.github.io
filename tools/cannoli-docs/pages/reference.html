@@ -1,0 +1,50 @@
+            <h1><span>Reference</span></h1>
+            <p class="subtitle">Command-line options, every location directive, every variable, complete configurations, and how Cannoli differs from nginx.</p>
+
+            <p>Server settings (<code>[server]</code>, <code>[ssl]</code>, <code>[log]</code>, ...) are on the <a href="configuration.html">Configuration File</a> page; the methods of <code>$c</code> are on <a href="request-response.html">The Request Object</a>.</p>
+
+            <h2 id="cli">Command line</h2>
+            <table>
+                <thead><tr><th>Option</th><th>Meaning</th></tr></thead>
+                <tbody>
+                    <tr><td><code>-c</code>, <code>--config FILE</code></td><td>Configuration file</td></tr>
+                    <tr><td><code>-t</code>, <code>--test-config</code></td><td>Check the configuration and exit</td></tr>
+                    <tr><td><code>-p</code>, <code>--port PORT</code></td><td>HTTP port (8080)</td></tr>
+                    <tr><td><code>-h</code>, <code>--host HOST</code></td><td>Address to bind (<code>::</code>, both IPv4 and IPv6)</td></tr>
+                    <tr><td><code>-w</code>, <code>--workers N</code></td><td>Worker processes (5)</td></tr>
+                    <tr><td><code>--max-requests N</code></td><td>Requests per worker before it is replaced (1000)</td></tr>
+                    <tr><td><code>--loop-workers</code>, <code>--loop-acceptors N</code></td><td>Event-loop workers; accept tasks per loop worker (2)</td></tr>
+                    <tr><td><code>--no-keep-alive</code></td><td>Close every connection after its response</td></tr>
+                    <tr><td><code>-l</code>, <code>--library PATH[:opts]</code></td><td>Handler libraries (<code>.so</code> or <code>.strada</code>), comma-separated</td></tr>
+                    <tr><td><code>-s</code>, <code>--static DIR</code>, <code>--listing</code></td><td>Serve a directory; with listings</td></tr>
+                    <tr><td><code>--ssl</code>, <code>--ssl-only</code>, <code>--ssl-port PORT</code>, <code>--ssl-cert FILE</code>, <code>--ssl-key FILE</code></td><td>HTTPS</td></tr>
+                    <tr><td><code>--http2</code>, <code>--http3</code></td><td>HTTP/2 and HTTP/3 on the TLS port</td></tr>
+                    <tr><td><code>--fastcgi</code>, <code>--socket ADDR</code></td><td>Serve FastCGI on <code>host:port</code> or <code>unix:/path</code></td></tr>
+                    <tr><td><code>--cgi</code></td><td>Serve one request as a CGI program</td></tr>
+                    <tr><td><code>--pid-file FILE</code>, <code>--user USER</code>, <code>--group GROUP</code></td><td>PID file; drop privileges after binding</td></tr>
+                    <tr><td><code>--dev</code></td><td>One process, libraries reload</td></tr>
+                    <tr><td><code>--demo</code></td><td>Demo routes</td></tr>
+                    <tr><td><code>--debug</code>, <code>--log-level LEVEL</code>, <code>--access-log FILE</code>, <code>--error-log FILE</code></td><td>Logging</td></tr>
+                    <tr><td><code>--help</code>, <code>--version</code></td><td></td></tr>
+                </tbody>
+            </table>
+
+            <h2 id="directives">Location directives</h2>
+            <p>These work in <code>[location ...]</code> sections and in <code>[vhost ...]</code> sections (where they form the vhost's defaults and catch-all).</p>
+<!--md "### 4.2 `[location ...]` directives" "### 4.2.1 CGI scripts"-->
+
+            <h2>Other sections</h2>
+            <h3>[cache NAME]</h3>
+<!--md "### 4.4 `[cache NAME]`" "### 4.5 `[limit_req_zone NAME]`"-->
+            <h3>[limit_req_zone NAME]</h3>
+<!--md "### 4.5 `[limit_req_zone NAME]`" "### 4.6 `[map $SOURCE $NAME]` and `[geo [$SOURCE] $NAME]`"-->
+            <p><code>[upstream]</code> is on <a href="proxy.html#upstreams">Proxying</a>, <code>[map]</code> and <code>[geo]</code> on <a href="routing.html#maps">Virtual Hosts &amp; Locations</a>, <code>[stream]</code> on <a href="proxy.html#streams">Proxying</a>.</p>
+
+            <h2 id="variables">Variables</h2>
+<!--md "## 5. Variables" "## 6. Reloading"-->
+
+            <h2>Complete configurations</h2>
+<!--md "## 7. Complete examples" "## 8. Differences from nginx"-->
+
+            <h2>Differences from nginx</h2>
+<!--md "## 8. Differences from nginx" ""-->

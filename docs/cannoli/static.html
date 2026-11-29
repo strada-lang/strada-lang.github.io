@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Static Files - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html" class="active">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / Static Files
+            </div>
+
+<h1>Static <span>Files</span></h1>
+            <p class="subtitle">Serve files fast and correctly: roots and aliases, index files and listings, caching headers, compression, ranges, sendfile.</p>
+
+            <h2 id="a-whole-site-from-a-directory">A whole site from a directory</h2>
+<pre><code>cannoli --static ./public             <span class="comment"> # everything under ./public</span>
+cannoli --static ./public --listing   <span class="comment"> # with directory listings</span></code></pre>
+<pre><code><span class="keyword">[static]</span>
+<span class="func">root</span> = /srv/www
+<span class="func">listing</span> = false
+<span class="func">cache_max_age</span> = 3600<span class="comment">                   # Cache-Control: public, max-age=3600</span>
+<span class="func">gzip</span> = true<span class="comment">                            # compress text on the fly</span>
+<span class="func">precompressed</span> = true<span class="comment">                   # serve file.br / file.gz when present</span></code></pre>
+
+            <h2 id="files-alongside-an-application">Files alongside an application</h2>
+            <p>Usually files are one part of a site. A <code>[location]</code> serves them before the application sees the request:</p>
+<pre><code><span class="keyword">[location /assets/]</span>
+<span class="func">alias</span> = /srv/app/public/<span class="comment">               # /assets/css/site.css -&gt; /srv/app/public/css/site.css</span>
+<span class="func">expires</span> = 30d
+<span class="func">compress</span> = on
+
+<span class="keyword">[location /downloads/]</span>
+<span class="func">root</span> = /srv<span class="comment">                            # /downloads/a.zip -&gt; /srv/downloads/a.zip</span>
+<span class="func">autoindex</span> = on
+
+<span class="keyword">[location /]</span>
+<span class="func">root</span> = /srv/site
+<span class="func">index</span> = index.html index.htm
+<span class="func">try_files</span> = <span class="sigil">$uri</span> <span class="sigil">$uri</span>.html <span class="sigil">$uri</span>/index.html =404</code></pre>
+            <table>
+                <thead><tr><th>Directive</th><th>Does</th></tr></thead>
+                <tbody>
+                    <tr><td><code>root = DIR</code></td><td>The file is <code>DIR</code> + the whole request path</td></tr>
+                    <tr><td><code>alias = DIR</code></td><td>The file is <code>DIR</code> + the path after the location's prefix</td></tr>
+                    <tr><td><code>index = FILE ...</code></td><td>Files tried for a directory (default <code>index.html index.htm</code>)</td></tr>
+                    <tr><td><code>autoindex = on</code></td><td>A listing for directories without an index file</td></tr>
+                    <tr><td><code>try_files = A B ... FALLBACK</code></td><td>Serve the first that exists; otherwise the fallback: <code>=404</code> (any status), or a URI that is looked up again (<code>/index.html</code> for a single-page app)</td></tr>
+                    <tr><td><code>expires = TIME</code></td><td><code>Cache-Control: public, max-age=...</code></td></tr>
+                    <tr><td><code>compress = on</code></td><td>Brotli or gzip for text responses the client accepts</td></tr>
+                </tbody>
+            </table>
+
+            <h2 id="what-a-file-response-includes">What a file response includes</h2>
+            <ul>
+                <li><strong>Types.</strong> The Content-Type comes from the extension (HTML, CSS, JavaScript, JSON, images, fonts, media, archives, ...).</li>
+                <li><strong>Validators.</strong> <code>ETag</code> and <code>Last-Modified</code>, and <code>304 Not Modified</code> for <code>If-None-Match</code> / <code>If-Modified-Since</code>.</li>
+                <li><strong>Ranges.</strong> <code>Range: bytes=...</code> gets a 206 with <code>Content-Range</code>, for resumable downloads and media seeking. Ranges always get the uncompressed bytes.</li>
+                <li><strong>Compression.</strong> Compressible files (text, JSON, JavaScript, CSS, SVG, ...) between 256 bytes and 1 MB are compressed on the fly, with brotli when the build has it and the client accepts it, otherwise gzip. A precompressed <code>file.br</code> or <code>file.gz</code> next to the file is served instead when it is at least as new. Responses carry <code>Vary: Accept-Encoding</code>, and each encoding has its own ETag.</li>
+                <li><strong>Large files</strong> (over 256 KB) are streamed from disk rather than read into memory. Over plain HTTP they go out with <code>sendfile(2)</code> (<code>server.sendfile</code>, on by default). With <code>server.aio = on</code>, loop workers read them on helper threads, so a slow disk does not hold up the worker's other connections.</li>
+                <li><strong>Safety.</strong> Paths are normalised before matching, so <code>..</code> cannot leave the root. Hidden files are not listed.</li>
+            </ul>
+
+            <h2 id="precompressing-at-build-time">Precompressing at build time</h2>
+<pre><code><span class="comment"># next to each asset: app.js.br and app.js.gz, served when the client accepts them</span>
+find /srv/site -type f \( -name &#x27;*.js&#x27; -o -name &#x27;*.css&#x27; -o -name &#x27;*.svg&#x27; -o -name &#x27;*.html&#x27; \) \
+     -exec brotli -k -q 11 {} \; -exec gzip -k -9 {} \;</code></pre>
+
+            <h2 id="sending-a-file-from-a-handler">Sending a file from a handler</h2>
+<pre><code><span class="keyword">func</span> <span class="func">invoice</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$id</span> = <span class="sigil">$c</span>-&gt;<span class="func">param</span>(<span class="string">&quot;id&quot;</span>);
+    <span class="keyword">if</span> (<span class="sigil">$id</span> !~ /^[<span class="number">0</span>-<span class="number">9</span>]+$/) { <span class="sigil">$c</span>-&gt;<span class="func">not_found</span>(<span class="string">&quot;No such invoice&quot;</span>); <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>(); }
+    <span class="sigil">$c</span>-&gt;<span class="func">set_header</span>(<span class="string">&quot;Content-Disposition&quot;</span>, <span class="string">&quot;attachment; filename=invoice-&quot;</span> . <span class="sigil">$id</span> . <span class="string">&quot;.pdf&quot;</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">sendfile</span>(<span class="string">&quot;/srv/invoices/&quot;</span> . <span class="sigil">$id</span> . <span class="string">&quot;.pdf&quot;</span>);
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}</code></pre>
+
+            <div class="page-nav">
+                <a href="routing.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">Virtual Hosts & Locations</span>
+                </a>
+                <a href="proxy.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">Proxying & Load Balancing</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

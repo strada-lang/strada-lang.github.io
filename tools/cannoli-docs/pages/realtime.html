@@ -1,0 +1,80 @@
+            <h1>Streaming &amp; <span>WebSockets</span></h1>
+            <p class="subtitle">Send a response as it is produced, keep connections open, and talk both ways.</p>
+
+            <h2>Streamed (chunked) responses</h2>
+<pre lang="strada">
+func export(scalar $c) hash {
+    $c->content_type("text/csv");
+    $c->set_header("Content-Disposition", "attachment; filename=orders.csv");
+    $c->start_chunked();
+    $c->write_chunk("id,total\n");
+    my int $i = 1;
+    while ($i <= 100000) {
+        if ($c->write_chunk($i . "," . ($i * 3) . "\n") < 0) { last; }    # the client went away
+        $i = $i + 1;
+    }
+    $c->end_chunked();
+    return $c->build_response();
+}
+</pre>
+            <ul>
+                <li>Each <code>write_chunk</code> goes out at once, so the client sees data while you are still producing it (server-sent events, progress, large exports).</li>
+                <li>Writes are bounded by <code>server.write_timeout</code>. A client that stops reading is dropped instead of holding the worker forever, and <code>write_chunk</code> returns -1 so the loop can stop.</li>
+                <li>Over HTTP/2 and HTTP/3 the same code works; the chunks are collected and sent as one response.</li>
+                <li>The stuck-worker watchdog (<code>server.handler_timeout</code>) counts every chunk as progress.</li>
+            </ul>
+
+            <h3>Server-sent events</h3>
+<pre lang="strada">
+func events(scalar $c) hash {
+    $c->content_type("text/event-stream");
+    $c->set_header("Cache-Control", "no-cache");
+    $c->long_running();                          # may sit quietly for a while: not a stuck worker
+    $c->start_chunked();
+    while ($c->worker_draining() == 0) {
+        if ($c->write_chunk("data: " . core::time() . "\n\n") < 0) { last; }
+        core::sleep(1);                          # in a loop worker: Async::Task::sleep(1000), which only parks this task
+    }
+    $c->end_chunked();
+    return $c->build_response();
+}
+</pre>
+
+            <h2 id="websockets">WebSockets</h2>
+<pre lang="strada">
+func chat(scalar $c) hash {
+    # "" = same-origin browsers only (the default); "*" = any origin;
+    # or a list: "https://app.example.com, https://admin.example.com"
+    my scalar $ws = $c->ws_accept("", "");
+    if (!defined($ws)) {
+        if ($c->get_status() == 200) { $c->bad_request("Missing WebSocket headers"); }
+        return $c->build_response();
+    }
+    $c->ws_max_message(1048576);                 # 1 MB, the default
+    $c->ws_send("welcome");
+    while (1) {
+        my scalar $msg = $c->ws_recv();          # {"type" => "text" | "binary", "data" => ...}
+        if (!defined($msg)) { last; }            # closed, or the peer broke the protocol
+        if ($msg->{"type"} eq "text") { $c->ws_send("you said: " . $msg->{"data"}); }
+        else { $c->ws_send_binary($msg->{"data"}); }
+        if ($c->worker_draining() == 1) { $c->ws_close(1001, "server restarting"); last; }
+    }
+    return $c->build_response();
+}
+</pre>
+            <table>
+                <thead><tr><th>Method</th><th>Does</th></tr></thead>
+                <tbody>
+                    <tr><td><code>ws_accept($protocol, $origins)</code></td><td>Complete the upgrade (checks the Origin), or undef</td></tr>
+                    <tr><td><code>ws_recv()</code></td><td>The next message. Answers pings, reassembles fragments, checks UTF-8 in text, enforces the size limit (close 1009) and rejects malformed frames (1002)</td></tr>
+                    <tr><td><code>ws_send($text)</code>, <code>ws_send_binary($bytes)</code>, <code>ws_ping($data)</code></td><td>Send</td></tr>
+                    <tr><td><code>ws_close($code, $reason)</code></td><td>Close politely</td></tr>
+                    <tr><td><code>ws_max_message($bytes)</code></td><td>The largest message accepted</td></tr>
+                </tbody>
+            </table>
+            <p>Use loop workers (<code>loop_workers = true</code>) for many open WebSockets: each connection is a green task costing about 64 KB, and one worker can hold ten thousand. A classic worker gives the whole process to one connection. WebSockets run over HTTP/1.1, including over TLS. Browsers open them on an HTTP/1.1 connection even when the page itself came over HTTP/2 or HTTP/3. Extensions such as permessage-deflate are not supported.</p>
+            <p>In a handler library, use the <code>$c->ws_*</code> methods. To pass WebSockets through to another server, <code>proxy_pass</code> <a href="proxy.html#websockets">tunnels them</a>.</p>
+
+            <h2>Long-lived connections and restarts</h2>
+            <p>Workers are recycled (<code>max_requests</code>), replaced on a reload (<code>SIGHUP</code>) and stopped on shutdown. A handler that keeps a connection open should check <code>$c->worker_draining()</code> and end the connection when it says 1. The client reconnects and lands on a fresh worker. After <code>server.shutdown_timeout</code> a draining worker is stopped regardless.</p>
+            <p><a href="https://github.com/strada-lang/terminale">Terminale</a>, a web terminal with tabs and persistent sessions, is a Cannoli module built this way.</p>

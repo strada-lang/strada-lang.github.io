@@ -1,0 +1,82 @@
+            <h1><span>Caching</span></h1>
+            <p class="subtitle">Keep backend responses in files and answer from them: expiry, cache keys, one fetch for many waiting requests, stale answers when the backend fails, and purging.</p>
+
+<pre lang="ini">
+[cache pages]
+path = /var/cache/cannoli/pages
+max_size = 2G
+inactive = 1h                      # entries unused for an hour are removed
+
+[location /]
+proxy_pass = http://app
+proxy_cache = pages
+proxy_cache_valid = 200 301 10m    # how long, for responses without their own max-age
+proxy_cache_valid = 404 1m
+proxy_cache_lock = on              # one request fetches, the others wait for it
+proxy_cache_use_stale = error timeout updating http_500 http_502 http_503
+add_header = X-Cache $upstream_cache_status
+</pre>
+
+            <h2>What is stored</h2>
+            <ul>
+                <li><strong>GET responses</strong> with status 200, and the statuses <code>proxy_cache_valid</code> lists (never 206 or 304). HEAD requests are answered from GET entries.</li>
+                <li><strong>For how long:</strong> the backend's <code>Cache-Control: s-maxage</code> or <code>max-age</code> when it sends one, otherwise <code>proxy_cache_valid</code>.</li>
+                <li><strong>Not stored:</strong> responses with <code>Set-Cookie</code>, <code>Cache-Control: private</code>, <code>no-store</code> or <code>no-cache</code>, a <code>Vary</code> other than <code>Accept-Encoding</code>, or larger than 8 MB.</li>
+                <li><strong>Not looked up:</strong> requests with <code>Authorization</code>, <code>Range</code>, <code>If-None-Match</code> or <code>If-Modified-Since</code> go to the backend.</li>
+                <li><strong>Variants:</strong> responses differ by <code>Accept-Encoding</code>, so each encoding is its own entry.</li>
+            </ul>
+
+            <h2>The cache key</h2>
+            <p>By default <code>$scheme$host$request_uri</code>. Change it to share entries, or to keep users apart:</p>
+<pre lang="ini">
+[location /search/]
+proxy_pass = http://app
+proxy_cache = pages
+proxy_cache_valid = 5m
+proxy_cache_key = $uri$arg_q                 # ignore other query parameters (tracking tags, ...)
+
+[location /account/]
+proxy_pass = http://app
+proxy_cache = pages
+proxy_cache_valid = 30s
+proxy_cache_key = $cookie_session$request_uri   # per user: never share one user's page
+</pre>
+
+            <h2>Many clients, one fetch</h2>
+            <p>With <code>proxy_cache_lock = on</code>, the first request for a missing entry fetches it and the others wait for that answer, up to <code>proxy_cache_lock_timeout</code> (5 s by default); after that they go to the backend themselves. This keeps a popular page that just expired from sending a crowd to the backend.</p>
+
+            <h2>Serving stale content</h2>
+            <p><code>proxy_cache_use_stale</code> answers with an expired entry when the backend fails (<code>error</code>, <code>timeout</code>, <code>http_500</code>, <code>http_502</code>, <code>http_503</code>, <code>http_504</code>), or (<code>updating</code>) while another request is refreshing it. The site stays up while the backend is down, as long as the pages were cached once.</p>
+
+            <h2>Purging</h2>
+            <p><code>proxy_cache_purge = on</code> makes <code>PURGE /url</code> remove that URL's entry (every variant). Allow it on a separate host name that only your own machines may use, sharing the cache key with the public site:</p>
+<pre lang="ini">
+[location /]
+proxy_pass = http://app
+proxy_cache = pages
+proxy_cache_valid = 10m
+proxy_cache_key = $request_uri            # the same key on both sides (no $host in it)
+
+[vhost cache-admin.internal]
+allow = 10.0.0.0/8
+deny = all
+
+[location /]
+host = cache-admin.internal
+proxy_pass = http://app
+proxy_cache = pages
+proxy_cache_key = $request_uri
+proxy_cache_purge = on
+</pre>
+<pre lang="sh">
+curl -X PURGE -H 'Host: cache-admin.internal' http://10.0.0.5/products/42
+</pre>
+
+            <h2>Watching it work</h2>
+            <p><code>$upstream_cache_status</code> is <code>HIT</code>, <code>MISS</code>, <code>EXPIRED</code>, <code>STALE</code>, <code>UPDATING</code> or <code>BYPASS</code>. Put it in a header (as above) or in <code>log.format</code>. The master removes entries over <code>max_size</code> (least recently used first) and those unused for <code>inactive</code>, once a minute.</p>
+
+            <h2>Caching other things</h2>
+            <ul>
+                <li><strong>Static files</strong> are not cached by the server (they are files already); browsers cache them with <code>expires</code> and the validators (<a href="static.html">Static Files</a>).</li>
+                <li><strong>Auth answers</strong> from <code>auth_request</code> can be cached with <code>proxy_cache</code> in the auth location, with a key that includes the credentials (<a href="security.html#auth-request">auth_request</a>).</li>
+            </ul>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Handler Libraries - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html" class="active">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / Handler Libraries
+            </div>
+
+<h1>Handler <span>Libraries</span></h1>
+            <p class="subtitle">Load application code into the stock <code>cannoli</code> server: compiled <code>.so</code> files, interpreted <code>.strada</code> files that reload when you save, or Perl.</p>
+
+            <p>A handler library is the quickest way to run an application. There is no <code>main</code> and no build of Cannoli: write a Strada file with a <code>cannoli_dispatch</code> function and point the server at it.</p>
+
+            <h2 id="a-library">A library</h2>
+<pre><code><span class="comment"># shop.strada</span>
+<span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$g_greeting</span> = <span class="string">&quot;Hello&quot;</span>;
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$g_served</span> = <span class="number">0</span>;
+
+<span class="keyword">func</span> <span class="func">cannoli_init</span>(<span class="type">str</span> <span class="sigil">$options</span>) <span class="type">int</span> {
+    <span class="comment"># what follows the file name: --library &quot;shop.strada:greeting=Ciao&quot;</span>
+    <span class="keyword">if</span> (<span class="keyword">index</span>(<span class="sigil">$options</span>, <span class="string">&quot;greeting=&quot;</span>) &gt;= <span class="number">0</span>) {
+        <span class="sigil">$g_greeting</span> = <span class="keyword">substr</span>(<span class="sigil">$options</span>, <span class="keyword">index</span>(<span class="sigil">$options</span>, <span class="string">&quot;greeting=&quot;</span>) + <span class="number">9</span>, <span class="keyword">length</span>(<span class="sigil">$options</span>));
+    }
+    <span class="keyword">return</span> <span class="number">1</span>;                                   <span class="comment"># 0 stops the server from starting</span>
+}
+
+<span class="keyword">func</span> <span class="func">cannoli_dispatch</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">str</span> {
+    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$p</span> = <span class="sigil">$c</span>-&gt;<span class="func">path</span>();
+    <span class="keyword">if</span> (<span class="sigil">$p</span> eq <span class="string">&quot;/&quot;</span>) {
+        <span class="sigil">$c</span>-&gt;<span class="func">render_html</span>(<span class="string">&quot;&lt;h1&gt;&quot;</span> . <span class="sigil">$c</span>-&gt;<span class="func">html_escape</span>(<span class="sigil">$g_greeting</span> . <span class="string">&quot;, &quot;</span> . <span class="sigil">$c</span>-&gt;<span class="func">param</span>(<span class="string">&quot;name&quot;</span>)) . <span class="string">&quot;&lt;/h1&gt;&quot;</span>);
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">done</span>();
+    }
+    <span class="keyword">if</span> (<span class="sigil">$p</span> eq <span class="string">&quot;/api/items&quot;</span> &amp;&amp; <span class="sigil">$c</span>-&gt;<span class="func">is_get</span>()) {
+        <span class="sigil">$c</span>-&gt;<span class="func">render_json</span>({<span class="string">&quot;items&quot;</span> =&gt; [<span class="string">&quot;tea&quot;</span>, <span class="string">&quot;cake&quot;</span>], <span class="string">&quot;served&quot;</span> =&gt; <span class="sigil">$g_served</span>});
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">done</span>();
+    }
+    <span class="keyword">if</span> (<span class="sigil">$p</span> eq <span class="string">&quot;/api/items&quot;</span> &amp;&amp; <span class="sigil">$c</span>-&gt;<span class="func">is_post</span>()) {
+        <span class="sigil">$c</span>-&gt;<span class="func">status</span>(<span class="number">201</span>);
+        <span class="sigil">$c</span>-&gt;<span class="func">render_json</span>({<span class="string">&quot;added&quot;</span> =&gt; <span class="sigil">$c</span>-&gt;<span class="func">param</span>(<span class="string">&quot;item&quot;</span>)});
+        <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">done</span>();
+    }
+    <span class="keyword">return</span> <span class="string">&quot;&quot;</span>;                                  <span class="comment"># not ours: the next library, the router, or 404</span>
+}
+
+<span class="keyword">func</span> <span class="func">cannoli_after_request</span>(<span class="type">scalar</span> <span class="sigil">$c</span>, <span class="type">int</span> <span class="sigil">$elapsed_ms</span>) <span class="type">void</span> {
+    <span class="sigil">$g_served</span> = <span class="sigil">$g_served</span> + <span class="number">1</span>;
+}</code></pre>
+<pre><code>cannoli --library shop.strada --dev                     <span class="comment"> # interpreted; edit and reload the page</span>
+cannoli --library &quot;shop.strada:greeting=Ciao&quot;           <span class="comment"> # options for cannoli_init</span>
+strada --shared shop.strada -o shop.so                  <span class="comment"> # the same file, compiled</span>
+cannoli --library shop.so -w 8</code></pre>
+
+            <h2 id="the-interface">The interface</h2>
+            <table>
+                <thead><tr><th>Export</th><th>Called</th></tr></thead>
+                <tbody>
+                    <tr><td><code>cannoli_dispatch($c)</code> &rarr; <code>str</code></td><td>For each request. Build the response on <code>$c</code> and return <code>$c->done()</code>, or return <code>""</code> to decline</td></tr>
+                    <tr><td><code>cannoli_init($options)</code> &rarr; <code>int</code> (optional)</td><td>Once at startup, in the master, before the privilege drop. Returning 0 stops the server</td></tr>
+                    <tr><td><code>cannoli_after_request($c, $elapsed_ms)</code> (optional)</td><td>After the response has been sent: metrics, audit logs</td></tr>
+                    <tr><td><code>cannoli_worker_exit()</code> (optional)</td><td>When a worker exits (recycled, reloaded, stopped): close connections, flush buffers</td></tr>
+                    <tr><td><code>cannoli_tick()</code> (optional)</td><td>Every <code>server.tick_interval</code> seconds in a separate ticker process: background jobs</td></tr>
+                </tbody>
+            </table>
+            <p>How the response is chosen when <code>cannoli_dispatch</code> returns a non-empty string:</p>
+            <ol>
+                <li>If the handler set anything on <code>$c</code> (status, headers, a body, a redirect, a cookie, a stream, a WebSocket), <code>$c</code> is the response.</li>
+                <li>Otherwise the returned string is the body: JSON when it starts with <code>{</code> or <code>[</code>, plain text otherwise. So a quick handler can simply <code>return "{\"ok\":1}";</code>.</li>
+            </ol>
+            <p>A returned string is never searched for instructions and never served as HTML because it starts with <code>&lt;</code>. A library that fails to load, or whose <code>cannoli_init</code> returns 0, stops the server from starting, so a broken deploy is noticed at once.</p>
+
+            <h2 id="several-libraries-and-mounting-under-a-prefix">Several libraries, and mounting under a prefix</h2>
+<pre><code>cannoli -l ./auth.so,./shop.so,./blog.strada     <span class="comment"> # tried in order; the first that answers wins</span></code></pre>
+<pre><code><span class="keyword">[app]</span>
+<span class="func">library</span> = /srv/app/shop.so, /srv/app/blog.strada
+
+<span class="keyword">[library]</span>                       <span class="comment"># mounted under a prefix: $c-&gt;path_info() is the rest of the path</span>
+<span class="func">/api</span> = /srv/app/api.so
+<span class="func">/admin</span> = /srv/app/admin.strada:reload=1
+
+<span class="keyword">[location /reports/]</span>            <span class="comment"># behind a location&#x27;s access rules</span>
+<span class="func">allow</span> = 10.0.0.0/8
+<span class="func">deny</span> = all
+<span class="func">library</span> = /srv/app/reports.so</code></pre>
+            <p>The order is: <code>[library]</code> mounts, then <code>[app] library</code> in order, then the application's own routes (if it is a program), then 404. A <code>library =</code> in a <a href="routing.html">location</a> runs when that location is chosen, after its access rules, authentication and limits.</p>
+
+            <h2 id="interpreted-libraries">Interpreted libraries</h2>
+            <p>A <code>.strada</code> file is run by the Strada bytecode VM that is linked into the server. Cannoli itself is always compiled; only your code is interpreted. The same file compiles unchanged when you want the speed.</p>
+            <table>
+                <thead><tr><th>Option (after <code>file.strada:</code>)</th><th>Meaning</th></tr></thead>
+                <tbody>
+                    <tr><td><code>reload=1</code> / <code>reload=0</code></td><td>Read the file again when it changes (checked once a second). On by default with <code>--dev</code>. A version that fails to load is logged and the last good one keeps serving</td></tr>
+                    <tr><td><code>lib=DIR</code></td><td>A directory for the script's own <code>use</code> (repeatable). The script's directory is searched too</td></tr>
+                </tbody>
+            </table>
+            <p>Things to know:</p>
+            <ul>
+                <li><strong>Use <code>$c</code>'s methods.</strong> Interpreted code cannot read the object's internal fields or call Cannoli's package functions (<code>Cannoli::Response::...</code>); everything it needs is a method, such as <code>$c->html_escape()</code>.</li>
+                <li><strong>One VM per worker.</strong> Put helper functions in a package of their own. File-level <code>my</code> variables are per worker and reset when the file reloads.</li>
+                <li><strong>One interpreted handler at a time per worker.</strong> That is how classic workers run anyway. In loop workers, a handler that waits inside the VM (a slow stream, a WebSocket) makes the worker's other interpreted requests wait. Use classic workers, or compile, for long-lived connections.</li>
+                <li><strong>Speed.</strong> A simple text route ran at about 86% of the compiled library's throughput; code that computes more is further behind. Each worker uses about 13 MB more memory.</li>
+                <li><strong>Modules with inline C</strong> (<code>__C__</code> blocks, such as Strada's <code>JSON</code>) work: the VM compiles those blocks with <code>gcc</code> the first time and caches them under <code>~/.cache/strada/cblocks</code>.</li>
+            </ul>
+
+            <h2 id="perl-handlers">Perl handlers</h2>
+            <p><code>lib/perl</code> embeds a Perl interpreter (<code>cd lib/perl &amp;&amp; make</code>):</p>
+<pre><code>cannoli --library &quot;./lib/perl/cannoli_perl.so:script=app.pl;handler=MyApp::handle&quot;</code></pre>
+<pre><code>package MyApp;
+sub handle {
+    my ($c) = @_;
+    return $c-&gt;render_json({ hello =&gt; $c-&gt;param(&#x27;name&#x27;) }) if $c-&gt;path eq &#x27;/api/hello&#x27;;
+    return;                                  # declined
+}
+sub child_init { }                           # optional: once in each worker (connect to the database here)
+1;</code></pre>
+
+            <h2 id="background-jobs-the-ticker">Background jobs: the ticker</h2>
+<pre><code><span class="keyword">func</span> <span class="func">cannoli_tick</span>() <span class="type">void</span> {
+    <span class="comment"># runs every server.tick_interval seconds, in its own process</span>
+    <span class="comment"># (purge expired rows, send queued mail, refresh a cache, ...)</span>
+}</code></pre>
+            <p>A library that exports <code>cannoli_tick</code> gets one extra process that calls it. It is respawned if it dies, recycled after <code>tick_max</code> ticks, and stopped with <code>cannoli_worker_exit()</code> on shutdown. A tick that throws is logged and the next one runs on time. <code>tickers = N</code> runs N of them. <code>server.http = false</code> makes a server with tickers only, for example a job queue's workers on another machine.</p>
+
+            <h2 id="when-to-use-what">When to use what</h2>
+            <table>
+                <thead><tr><th></th><th>Interpreted library</th><th>Compiled library</th><th>Application program</th></tr></thead>
+                <tbody>
+                    <tr><td>Build step</td><td>none</td><td><code>strada --shared</code></td><td><code>build_test.sh</code> (compiles Cannoli with it)</td></tr>
+                    <tr><td>Reload on save</td><td>yes</td><td>restart / SIGHUP</td><td>restart</td></tr>
+                    <tr><td>Speed</td><td>good</td><td>full</td><td>full</td></tr>
+                    <tr><td>Routing</td><td>your own <code>if</code>s on <code>$c->path()</code></td><td>same</td><td><code>Cannoli::App</code> routes, middleware</td></tr>
+                    <tr><td>Best for</td><td>development, small sites, admin tools</td><td>production libraries</td><td>larger applications</td></tr>
+                </tbody>
+            </table>
+
+            <div class="page-nav">
+                <a href="request-response.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">The Request Object</span>
+                </a>
+                <a href="realtime.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">Streaming & WebSockets</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>

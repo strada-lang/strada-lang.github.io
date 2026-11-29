@@ -1,0 +1,101 @@
+            <h1>FastCGI &amp; <span>CGI</span></h1>
+            <p class="subtitle">Both directions: send requests to PHP-FPM and run CGI scripts, or run your Cannoli application under nginx or Apache.</p>
+
+            <table>
+                <thead><tr><th>You want</th><th>Use</th></tr></thead>
+                <tbody>
+                    <tr><td>PHP (or any FastCGI application) behind Cannoli</td><td><a href="#fastcgi-pass"><code>fastcgi_pass</code></a> in a location</td></tr>
+                    <tr><td>CGI scripts (Perl, Python, shell, ...) behind Cannoli</td><td><a href="#cgi-scripts"><code>cgi = on</code></a> in a location</td></tr>
+                    <tr><td>Your Cannoli application behind nginx or Apache, as FastCGI</td><td><a href="#fastcgi-mode"><code>cannoli --fastcgi</code></a></td></tr>
+                    <tr><td>Your Cannoli application as a CGI program (Apache's <code>cgi-bin</code>)</td><td><a href="#cgi-mode"><code>cannoli --cgi</code></a></td></tr>
+                </tbody>
+            </table>
+
+            <h2 id="fastcgi-pass">PHP and other FastCGI applications</h2>
+<pre lang="ini">
+[location /]
+root = /srv/wordpress
+index = index.php index.html
+try_files = $uri $uri/ /index.php?$args      # pretty URLs go to index.php
+
+[location ~ \.php$]
+root = /srv/wordpress
+try_files = $uri =404                         # never hand PHP a file that does not exist
+fastcgi_pass = unix:/run/php/php8.3-fpm.sock  # or 127.0.0.1:9000, or an [upstream]
+fastcgi_param = APP_ENV production
+fastcgi_read_timeout = 60s
+</pre>
+            <ul>
+                <li>The usual CGI parameters are sent: <code>SCRIPT_FILENAME</code> (<code>root</code> + the script path), <code>SCRIPT_NAME</code>, <code>DOCUMENT_ROOT</code>, <code>REQUEST_URI</code>, <code>QUERY_STRING</code>, <code>REQUEST_METHOD</code>, <code>CONTENT_TYPE</code>, <code>CONTENT_LENGTH</code>, <code>REMOTE_ADDR</code>, <code>REMOTE_USER</code>, <code>HTTPS</code>, <code>SERVER_NAME</code>, <code>SERVER_PORT</code>, the request headers as <code>HTTP_*</code>, and the <code>SSL_CLIENT_*</code> values of a <a href="security.html#client-certs">client certificate</a>. <code>HTTP_PROXY</code> is never sent.</li>
+                <li><code>fastcgi_index</code> (default <code>index.php</code>) names the script for a path ending in <code>/</code>.</li>
+                <li>Responses over 1 MB are streamed to the client.</li>
+                <li><code>fastcgi_pass</code> may name an <code>[upstream]</code> to spread requests over several PHP-FPM pools.</li>
+            </ul>
+
+            <h2 id="cgi-scripts">CGI scripts</h2>
+<!--md "### 4.2.1 CGI scripts" "### 4.2.2 Client certificates (mutual TLS)"-->
+
+            <h3>An example script</h3>
+<pre lang="sh">
+#!/bin/sh
+# /srv/cgi-bin/hello.cgi   (chmod 755)
+printf 'Content-Type: text/plain\r\n\r\n'
+echo "Hello from $(hostname)"
+echo "You asked for: $PATH_INFO?$QUERY_STRING"
+[ -n "$REMOTE_USER" ] && echo "Signed in as $REMOTE_USER"
+</pre>
+<pre lang="text">
+#!/usr/bin/env python3
+# /srv/cgi-bin/form.py   (chmod 755; run with cgi_extensions = py, or in an all-scripts location)
+import os, sys, urllib.parse
+length = int(os.environ.get("CONTENT_LENGTH") or 0)
+form = urllib.parse.parse_qs(sys.stdin.read(length))
+print("Status: 200 OK")
+print("Content-Type: text/html; charset=utf-8")
+print()
+print("<p>Thanks, %s</p>" % form.get("name", ["stranger"])[0].replace("<", "&lt;"))
+</pre>
+
+            <h2 id="fastcgi-mode">Running your application under nginx or Apache (FastCGI)</h2>
+<pre lang="sh">
+cannoli --fastcgi --socket unix:/run/cannoli/cannoli.sock --library /srv/app/app.so
+cannoli --fastcgi --socket 127.0.0.1:9000 -c /etc/cannoli.conf
+</pre>
+<pre lang="text">
+# nginx
+location / {
+    fastcgi_pass unix:/run/cannoli/cannoli.sock;
+    fastcgi_keep_conn on;
+    include fastcgi_params;
+}
+</pre>
+<pre lang="text">
+# Apache (mod_proxy_fcgi)
+ProxyPass "/" "unix:/run/cannoli/cannoli.sock|fcgi://localhost/"
+</pre>
+            <ul>
+                <li>The same workers, libraries, routes and <a href="routing.html">locations</a> run; only the front changes.</li>
+                <li><code>fastcgi.socket</code> is <code>unix:/path</code> (created with <code>fastcgi.socket_mode</code>, default <code>0660</code>, owned by <code>server.user</code>, removed on shutdown) or <code>host:port</code> (default <code>127.0.0.1:9000</code>).</li>
+                <li>Keep TCP on loopback or a private network: FastCGI parameters such as <code>REMOTE_ADDR</code> and <code>HTTPS</code> are trusted as sent by the front-end server.</li>
+                <li><code>pid_file</code>, <code>user</code>/<code>group</code>, <code>max_body_size</code> and the stuck-worker watchdog apply as in standalone mode.</li>
+            </ul>
+
+            <h2 id="cgi-mode">Running your application as a CGI program</h2>
+            <p><code>cannoli --cgi</code> serves exactly one request the old way: it reads it from the CGI environment and standard input, writes the response to standard output, and exits. Any application, compiled or interpreted, can go into <code>cgi-bin</code>:</p>
+<pre lang="sh">
+#!/bin/sh
+# /usr/lib/cgi-bin/app.cgi   (chmod +x)
+exec /usr/local/bin/cannoli --cgi --library /srv/app/app.so
+</pre>
+<pre lang="text">
+# Apache, with mod_cgi or mod_cgid
+ScriptAlias /app /usr/lib/cgi-bin/app.cgi
+# http://host/app/users/7  ->  the application sees the path /users/7
+</pre>
+            <ul>
+                <li>The application sees the path after the script's URL (<code>PATH_INFO</code>); <code>$c->script_name()</code> is the script's own URL, for building links.</li>
+                <li><code>--cgi</code> is implied when the web server sets <code>GATEWAY_INTERFACE</code>, so a program built on <code>Cannoli::App</code> can go into <code>cgi-bin</code> as it is.</li>
+                <li>Startup messages and errors go to standard error (the web server's error log), never into the response.</li>
+                <li>A configuration file works as usual (<code>--cgi -c /etc/cannoli.conf</code>): body limits, <code>[headers]</code>, logging, sessions, templates.</li>
+                <li>Not possible under CGI: WebSockets, and keeping anything in memory between requests. Each request starts a process and loads the application (about 15 ms for a small library).</li>
+            </ul>

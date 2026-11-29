@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TLS, HTTP/2 &amp; HTTP/3 - Cannoli - Strada Documentation</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .content table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+        .content th, .content td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border, #2a2f3a); }
+        .content td code, .content th code { white-space: normal; overflow-wrap: anywhere; }
+        .content td:first-child { width: 38%; }
+        .flow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.45; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="../../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../quickstart.html">QuickStart</a></li>
+            <li><a href="../index.html">Docs</a></li>
+            <li><a href="index.html">Cannoli</a></li>
+            <li><a href="https://github.com/strada-lang/cannoli">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Cannoli</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="getting-started.html">Getting Started</a></li>
+            </ul>
+            <h3>Applications</h3>
+            <ul>
+                <li><a href="applications.html">Writing Applications</a></li>
+                <li><a href="request-response.html">The Request Object</a></li>
+                <li><a href="libraries.html">Handler Libraries</a></li>
+                <li><a href="realtime.html">Streaming & WebSockets</a></li>
+            </ul>
+            <h3>The Server</h3>
+            <ul>
+                <li><a href="configuration.html">Configuration File</a></li>
+                <li><a href="routing.html">Virtual Hosts & Locations</a></li>
+                <li><a href="static.html">Static Files</a></li>
+                <li><a href="proxy.html">Proxying & Load Balancing</a></li>
+                <li><a href="caching.html">Caching</a></li>
+                <li><a href="fastcgi-cgi.html">FastCGI & CGI</a></li>
+            </ul>
+            <h3>Security & Protocols</h3>
+            <ul>
+                <li><a href="security.html">Authentication & Access</a></li>
+                <li><a href="protocols.html" class="active">TLS, HTTP/2 & HTTP/3</a></li>
+            </ul>
+            <h3>Operations</h3>
+            <ul>
+                <li><a href="deployment.html">Deployment & Operations</a></li>
+                <li><a href="reference.html">Reference</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../forma.html">Forma Templates</a></li>
+                <li><a href="../dbi.html">DBI Database Interface</a></li>
+                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../../index.html">Home</a> / <a href="../index.html">Docs</a> / <a href="index.html">Cannoli</a> / TLS, HTTP/2 &amp; HTTP/3
+            </div>
+
+<h1>TLS, HTTP/2 &amp; <span>HTTP/3</span></h1>
+            <p class="subtitle">HTTPS with per-site certificates and OCSP stapling, HTTP/2 over TLS and cleartext, and HTTP/3 over QUIC.</p>
+
+            <h2 id="https">HTTPS</h2>
+<pre><code><span class="keyword">[server]</span>
+<span class="func">port</span> = 80
+
+<span class="keyword">[ssl]</span>
+<span class="func">enabled</span> = 1
+<span class="func">port</span> = 443
+<span class="func">cert</span> = /etc/letsencrypt/live/example.com/fullchain.pem<span class="comment">     # the full chain</span>
+<span class="func">key</span> = /etc/letsencrypt/live/example.com/privkey.pem
+<span class="func">min_version</span> = 1.2<span class="comment">                  # or 1.3</span>
+<span class="comment"># ciphers = ...                    # TLS 1.2 list (default: ECDHE with AES-GCM / ChaCha20)</span>
+<span class="comment"># ciphersuites = ...               # TLS 1.3 suites</span>
+<span class="func">ocsp_response</span> = /etc/ssl/example.ocsp.der</code></pre>
+<pre><code>cannoli --ssl --ssl-cert fullchain.pem --ssl-key privkey.pem    <span class="comment"> # the same from the command line</span>
+cannoli --ssl --ssl-only ...                                    <span class="comment"> # HTTPS only, no plain listener</span></code></pre>
+            <ul>
+                <li>The HTTPS listener binds the same <code>host</code> as HTTP (<code>::</code>, both IPv4 and IPv6, by default).</li>
+                <li>The server prefers its own cipher order, renegotiation and compression are off, and handshakes are bounded by <code>header_timeout</code>.</li>
+                <li><strong>Renewal</strong>: certificates (and OCSP responses) are loaded again on <code>SIGHUP</code>, so a certbot deploy hook only has to run <code>systemctl reload cannoli</code>.</li>
+                <li>Keys are read by the master before it drops privileges, so they can stay readable by root only.</li>
+            </ul>
+
+            <h2 id="many-sites-many-certificates-sni">Many sites, many certificates (SNI)</h2>
+<pre><code><span class="keyword">[ssl]</span>
+<span class="func">enabled</span> = 1
+<span class="func">cert</span> = /etc/ssl/default.pem<span class="comment">         # for names no vhost claims</span>
+<span class="func">key</span> = /etc/ssl/default.key
+
+<span class="keyword">[vhost shop.example.com]</span>
+<span class="func">cert</span> = /etc/letsencrypt/live/shop.example.com/fullchain.pem
+<span class="func">key</span> = /etc/letsencrypt/live/shop.example.com/privkey.pem
+<span class="func">ocsp_response</span> = /etc/ssl/shop.ocsp.der
+
+<span class="keyword">[vhost *.example.org .example.net]</span>
+<span class="func">cert</span> = /etc/ssl/wildcards.pem
+<span class="func">key</span> = /etc/ssl/wildcards.key</code></pre>
+            <p>The name the client asks for in the handshake picks the vhost's certificate: an exact name first, then <code>*.example.org</code> (any subdomain) and <code>.example.net</code> (the domain and its subdomains). Regex vhost names (<code>~...</code>) select a vhost for requests but not a certificate. Over HTTP/3 the certificate is chosen by the names in the certificates themselves, which normally gives the same answer.</p>
+
+            <h3 id="ocsp-stapling">OCSP stapling</h3>
+            <p><code>ocsp_response</code> (in <code>[ssl]</code> or a vhost) is a DER file with the CA's signed answer for the certificate, sent in the handshake so browsers need not ask the CA. Refresh it regularly and reload:</p>
+<pre><code>openssl ocsp -issuer chain.pem -cert cert.pem -url &quot;$(openssl x509 -in cert.pem -noout -ocsp_uri)&quot; \
+        -respout /etc/ssl/example.ocsp.der -noverify
+systemctl reload cannoli</code></pre>
+
+            <h2 id="http-2">HTTP/2</h2>
+<pre><code><span class="keyword">[server]</span>
+<span class="func">http2</span> = on<span class="comment">                 # offered on the TLS port (ALPN h2)</span>
+<span class="func">http2_cleartext</span> = on<span class="comment">       # also HTTP/2 without TLS, with prior knowledge (h2c), e.g. behind a proxy</span></code></pre>
+            <ul>
+                <li>Needs a build with nghttp2 (<code>libnghttp2-dev</code>; <code>./configure</code> reports it).</li>
+                <li>Requests over HTTP/2 go through exactly the same pipeline, libraries and routes; each stream is a request. nghttp2 handles the protocol's abuse cases (rapid reset, floods).</li>
+                <li>A handler's chunked stream is sent as one response, and WebSockets stay on HTTP/1.1.</li>
+                <li>A classic worker serves one connection at a time, so for many HTTP/2 clients use loop workers.</li>
+            </ul>
+<pre><code>curl -sI --http2 https://example.com/ | head -1         <span class="comment"> # HTTP/2 200</span>
+curl -s --http2-prior-knowledge http://127.0.0.1:8080/  <span class="comment"> # h2c</span></code></pre>
+
+            <h2 id="http-3">HTTP/3</h2>
+<pre><code>./configure --with-http3=bundled &amp;&amp; make                <span class="comment"> # builds ngtcp2 + nghttp3 (needs libgnutls28-dev, g++, pkg-config)</span></code></pre>
+<pre><code><span class="keyword">[server]</span>
+<span class="func">http3</span> = on<span class="comment">                 # QUIC on the TLS port, over UDP; needs [ssl]</span>
+<span class="func">http3_workers</span> = 2<span class="comment">          # QUIC processes (default 1)</span></code></pre>
+            <ul>
+                <li><strong>Discovery.</strong> HTTPS responses carry <code>Alt-Svc: h3=":443"; ma=86400</code>, which is how browsers learn about HTTP/3; the next connection uses it. Set <code>Alt-Svc</code> in <code>[headers]</code> to change it.</li>
+                <li><strong>Firewall.</strong> Open the TLS port for UDP as well as TCP.</li>
+                <li><strong>Certificates.</strong> The same ones as HTTPS, including vhost certificates by name and <a href="security.html#client-certs">client certificates</a>.</li>
+                <li><strong>Processes.</strong> QUIC runs in processes of their own ("cannoli [quic]"), each with a UDP socket. The kernel keeps a client's packets on one of them. A request becomes the same request as over HTTP/1.1, so locations, libraries and routes all apply.</li>
+                <li><strong>Reload.</strong> <code>SIGHUP</code> starts a fresh generation of QUIC processes; the old one sends GOAWAY, finishes the requests in flight and hands packets it does not recognise to the new one. Turning HTTP/3 on or changing <code>http3_workers</code> needs a restart.</li>
+                <li><strong>Handlers</strong> in a QUIC process run in an event loop, as in a loop worker: one that blocks the process holds up its other connections.</li>
+                <li><strong>Not done:</strong> 0-RTT, address validation with Retry, connection migration between QUIC processes, OCSP stapling and <code>max_connections_per_ip</code> over QUIC.</li>
+            </ul>
+<pre><code>curl -sI --http3 https://example.com/ | head -1         <span class="comment"> # with a curl built with HTTP/3</span>
+<span class="comment"># Chrome: chrome --enable-quic --origin-to-force-quic-on=example.com:443</span></code></pre>
+
+            <h2 id="tls-to-backends">TLS to backends</h2>
+            <p><code>proxy_pass = https://...</code> speaks TLS to the backend, without blocking a loop worker during the handshake. <code>proxy_ssl_verify = on</code> checks the backend's certificate against the system's CAs or <code>proxy_ssl_trusted_certificate</code>, for the backend's name or <code>proxy_ssl_name</code>. See <a href="proxy.html">Proxying</a>.</p>
+
+            <h2 id="which-protocol-was-used">Which protocol was used</h2>
+<pre><code><span class="keyword">[log]</span>
+<span class="func">format</span> = &#x27;<span class="sigil">$remote_addr</span> &quot;<span class="sigil">$request</span>&quot; <span class="sigil">$status</span> <span class="sigil">$request_time</span> <span class="sigil">$server_protocol</span>&#x27;</code></pre>
+            <p><code>$server_protocol</code> (and the request line in <code>$request</code>) is <code>HTTP/1.1</code>, <code>HTTP/2.0</code> or <code>HTTP/3</code>.</p>
+
+            <div class="page-nav">
+                <a href="security.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">Authentication & Access</span>
+                </a>
+                <a href="deployment.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">Deployment & Operations</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../../index.html">Strada</a> - A strongly-typed language inspired by Perl &middot; <a href="https://github.com/strada-lang/cannoli">Cannoli</a> is GPLv2</p>
+    </footer>
+</body>
+</html>
