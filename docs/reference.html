@@ -1035,6 +1035,7 @@
                     <tr><td><code>-w, --warnings</code></td><td>Show compiler warnings</td></tr>
                     <tr><td><code>--check</code></td><td>Syntax and semantic check only (no output); exit status 0 if clean</td></tr>
                     <tr><td><code>--tcc</code></td><td>Compile the generated C with tcc (fast, unoptimized), link with the C compiler</td></tr>
+                    <tr><td><code>--split-main</code></td><td>Write the C as up to 25 files and compile them in parallel; a rebuild recompiles only the files whose C changed (executables and <code>--shared</code>; for programs without file-level variables or <code>__C__</code> blocks outside functions)</td></tr>
                     <tr><td><code>-t, --timing</code></td><td>Show compilation phase timing (<code>stradac</code> only)</td></tr>
                     <tr><td><code>--shared</code></td><td>Compile as shared library (.so)</td></tr>
                     <tr><td><code>-L &lt;path&gt;</code></td><td>Add library search path (high priority)</td></tr>
