@@ -247,8 +247,13 @@ my scalar $f = func ($a, $b) { return $a . $b; };
 $f->(@m);             # $a and $b are @m's two elements
 ```
 
-Flattening copies the elements on every call. In a hot loop, or for a large
-array, pass a reference (`$log->add(\@m)`) and take a `scalar` parameter.
+Flattening copies the elements on every call. Compiled code skips the copy
+for a direct call to a function that only reads its `array @p` / `hash %p`
+parameter when you pass it one whole array or hash (`total(@nums)`,
+`lookup("k", %opts)`). In every other case (methods, closures, a function
+that changes the parameter, several list arguments) the copy is made: in a
+hot loop, or for a large array, pass a reference (`$log->add(\@m)`) and
+take a `scalar` parameter.
 
 ---
 
@@ -780,6 +785,23 @@ ${$sref};                        # braced forms
 @{$aref};
 %{$href};
 ```
+
+A reference in numeric context is its address, so `==` compares identity:
+`$a == $b` is true only when both refer to the same thing, whatever they
+refer to (two different objects with equal contents are not `==`), and
+`int($ref)` is the address. Use `scalar(@{$r})` for a count; `@a` or `@{$r}`
+written as an operand of arithmetic or a comparison is its count.
+
+`foreach my $r ([1, 2]) { ... }` runs once with the reference (a single
+`[...]`, `{...}` or `\X` is one item). Write `foreach my $x (@{$r})` or
+`foreach my $x (1, 2)` to visit the elements.
+
+`JSON::encode` (and `JSON::PS`) throws on an object ("encountered object
+'Class', but neither allow_blessed, convert_blessed ...") unless the class
+overloads `""`, in which case the object is written as that string.
+`JSON::encode_opts($v, { "allow_blessed" => 1 })` writes null for objects;
+`{ "convert_blessed" => 1 }` writes what the object's `TO_JSON` method
+returns.
 
 ### Weak references
 
