@@ -109,6 +109,12 @@
 
             <h3>Array Parameters</h3>
 
+            <p>As in Perl, the arguments of a call are one flat list, and an <code>array @p</code> or <code>hash %p</code> parameter takes all the arguments that remain after the scalar parameters. It must be the last parameter, and it receives a <strong>copy</strong>: changing it does not change the caller's array or hash. So <code>sum_array(@nums)</code>, <code>sum_array(1, 2, 3)</code> and <code>sum_array(@a, @b)</code> all work, and <code>print_config(%config)</code> can also be written <code>print_config(host =&gt; "x", port =&gt; 80)</code>.</p>
+
+            <p>To pass an array or hash as <em>one</em> argument (to let the function change it, to pass two of them, or to avoid copying a large one), declare a <code>scalar</code> parameter and pass a reference: <code>func add(scalar $list, int $n) { push(@{$list}, $n); }</code>, called <code>add(\@nums, 6)</code>.</p>
+
+            <p>A list also fills scalar parameters: with <code>func pair($a, $b)</code>, <code>pair(@two)</code> gives <code>$a</code> and <code>$b</code> the two elements. A list that does not fit is an error (<code>Too many arguments for subroutine 'pair'</code>, <code>Too few arguments ...</code>), reported when compiling if every argument is a single value.</p>
+
             <pre><code><span class="keyword">func</span> <span class="func">sum_array</span>(<span class="type">array</span> <span class="sigil">@numbers</span>) <span class="type">int</span> {
     <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$total</span> = <span class="number">0</span>;
     <span class="keyword">foreach</span> <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$n</span> (<span class="sigil">@numbers</span>) {
@@ -276,7 +282,7 @@ my int $v = flexible();    <span class="comment"># scalar context</span></code><
 
             <h2>Variable Arguments in Anonymous Functions</h2>
 
-            <p>An <code>array @param</code> parameter takes exactly one array argument; for a variable number of arguments use a variadic parameter (above) or the implicit <code>@_</code>. Anonymous functions support both forms: <code>func { ... }</code> / <code>fn { ... }</code> with no parameter list receive their arguments in <code>@_</code>, and <code>...@rest</code> collects the remaining ones:</p>
+            <p>An <code>array @param</code> parameter takes all the remaining arguments, like a variadic parameter (above); the implicit <code>@_</code> does too. Anonymous functions support these forms: <code>func { ... }</code> / <code>fn { ... }</code> with no parameter list receive their arguments in <code>@_</code>, and <code>...@rest</code> collects the remaining ones:</p>
 
             <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$count_args</span> = <span class="keyword">fn</span> {
     <span class="keyword">my</span> <span class="sigil">$first</span> = <span class="func">shift</span>;            <span class="comment"># shift defaults to @_</span>

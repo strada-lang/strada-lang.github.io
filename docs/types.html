@@ -356,12 +356,12 @@ my int $val = flexible();    # 42</code></pre>
                 (<code>split</code>, <code>keys</code>, <code>values</code>, …). References
                 (<code>[…]</code>, <code>\@a</code>) are scalars and stay one element, exactly
                 as in Perl. A <code>?:</code> splices in the branch it chooses. Arguments
-                flatten the same way into a variadic function or method and into the
-                no-parens <code>@_</code> form (<code>$obj-&gt;add(@items)</code>,
-                <code>$f-&gt;(@items)</code>); a parameter
-                declared <code>array @p</code> receives the array whole. To spread an
-                array as separate <em>function arguments</em> explicitly, use
-                <code>...@array</code>.
+                flatten the same way into the parameters of every function, method
+                and closure (<code>f(@items)</code>, <code>$obj-&gt;add(@items)</code>,
+                <code>$f-&gt;(@items)</code>): scalar parameters take the items in
+                order, and a final <code>array @p</code> or <code>hash %p</code>
+                parameter takes the rest, as a copy. To pass an array as one
+                argument, pass a reference (<code>\@items</code>).
             </div>
 
             <h3 id="call-returns">What a call returns</h3>
@@ -381,7 +381,7 @@ my int $val = flexible();    # 42</code></pre>
 <span class="keyword">my</span> (<span class="sigil">$first</span>, <span class="sigil">$second</span>) = (<span class="func">three</span>())[<span class="number">0</span>, <span class="number">1</span>];   <span class="comment"># a list slice</span></code></pre>
             <p>A call is in list context as an item of a list, in <code>push</code>/<code>join</code>/<code>sprintf</code>/<code>say</code>, inside <code>[...]</code> and <code>{ ... }</code>, when assigned to an array or hash, in <code>foreach</code>, as the input of <code>map</code>/<code>grep</code>/<code>sort</code>, and as an argument of a function, method or closure. Anywhere else it is in scalar context.</p>
             <p>To return a list, write <code>return @list;</code> or <code>return (a, b);</code>. To return one value that holds an array, return a reference. Declaring the return type <code>array</code> documents the list and lets <code>use strict "types"</code> check its elements; it is not what makes the result flatten.</p>
-            <p>Two things differ from Perl: a parameter declared <code>scalar $x</code> or <code>array @a</code> receives a list argument whole (only a variadic parameter or the <code>@_</code> form gets the elements), and a function declared <code>array</code> that returns a reference still returns that array's elements.</p>
+            <p>One thing differs from Perl: a function declared <code>array</code> that returns a reference still returns that array's elements.</p>
 
             <div class="info-box warning">
                 <strong>Array Access Sigil</strong>
