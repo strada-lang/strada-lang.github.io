@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebView (WebView) — Strada UI</title>
+    <meta name="description" content="Tutorial and how-to guide for building lightweight desktop WebView applications in Strada with two-way JSON RPC.">
+    <link rel="stylesheet" href="../docs/style.css">
+</head>
+<body>
+    <nav>
+        <a href="../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../docs/quickstart.html">QuickStart</a></li>
+            <li><a href="../docs/index.html">Docs</a></li>
+            <li><a href="index.html" style="color:var(--text);">UI</a></li>
+            <li><a href="../perla/index.html">perla</a></li>
+            <li><a href="https://github.com/strada-lang/strada-ui">strada-ui GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Strada UI</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+            </ul>
+            <h3>Desktop Toolkits</h3>
+            <ul>
+                <li><a href="libui.html">libui (libui-ng)</a></li>
+                <li><a href="gtk4.html">GTK 4 (gtk4)</a></li>
+                <li><a href="webview.html" class="active">WebView (WebView)</a></li>
+            </ul>
+            <h3>Mobile</h3>
+            <ul>
+                <li><a href="mobile.html">iOS &amp; Android (mobile)</a></li>
+            </ul>
+            <h3>On This Page</h3>
+            <ul>
+                <li><a href="#install">Prerequisites &amp; Build</a></li>
+                <li><a href="#tutorial">Tutorial: First WebView App</a></li>
+                <li><a href="#rpc">How-To: Sync &amp; Async RPC</a></li>
+                <li><a href="#eval-dispatch">How-To: Calling JS &amp; Dispatch</a></li>
+                <li><a href="#compiling">Compiling Your App</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../index.html">Home</a> / <a href="index.html">UI</a> / WebView
+            </div>
+
+            <h1><span>WebView</span> (WebView)</h1>
+            <p class="subtitle">Modern HTML/CSS/JS desktop interfaces hosted inside the OS's built-in web engine (WKWebView, WebKitGTK, WebView2) with direct JSON RPC into compiled Strada.</p>
+
+            <h2 id="install">Prerequisites &amp; Building</h2>
+
+            <p>The <code>webview/</code> directory builds <code>webview/webview</code> into a tiny ~160 KB static archive (<code>build/libwebview.a</code>) using your system C++14 compiler — no Electron or Chromium runtime required.</p>
+
+            <table>
+                <thead>
+                    <tr><th>Platform</th><th>Dependencies</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><strong>macOS</strong></td><td>Xcode Command Line Tools (WKWebView &amp; Cocoa are built in)</td></tr>
+                    <tr><td><strong>Debian / Ubuntu</strong></td><td><code>sudo apt install g++ libgtk-4-dev libwebkitgtk-6.0-dev pkg-config</code> (or <code>libwebkit2gtk-4.1-dev</code>)</td></tr>
+                    <tr><td><strong>Fedora</strong></td><td><code>sudo dnf install gcc-c++ gtk4-devel webkitgtk6.0-devel pkgconf-pkg-config</code></td></tr>
+                    <tr><td><strong>Windows (MSYS2)</strong></td><td><code>pacman -S mingw-w64-x86_64-gcc</code> (uses system WebView2 runtime)</td></tr>
+                </tbody>
+            </table>
+
+<pre><code>cd strada-ui/webview
+make          <span class="comment"># builds build/libwebview.a, WebView.o, and examples</span>
+make test     <span class="comment"># runs 18 automated WebView &amp; RPC tests</span>
+
+./examples/hello
+./examples/notes</code></pre>
+
+            <div class="info-box">
+                <strong>Package Name: <code>use WebView;</code></strong>
+                The module uses PascalCase (<code>WebView.strada</code> / <code>package WebView;</code>) to avoid C linker symbol collisions with the underlying <code>webview_*</code> functions in <code>libwebview.a</code>.
+            </div>
+
+            <h2 id="tutorial">Tutorial: Your First WebView App</h2>
+
+            <p>Use <code>WebView::bind_sync</code> to expose a Strada closure as a global JavaScript function returning a <code>Promise</code>. Pair it with Strada's standard <code>JSON</code> module for clean structured data exchange:</p>
+
+<pre><code><span class="keyword">use</span> lib <span class="string">"/path/to/strada-ui/webview"</span>;
+<span class="keyword">use</span> WebView;
+<span class="keyword">use</span> JSON;
+
+<span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$w</span> = WebView::<span class="func">create</span>(<span class="number">1</span>);  <span class="comment"># 1 enables Web Inspector / DevTools</span>
+    WebView::<span class="func">set_title</span>(<span class="sigil">$w</span>, <span class="string">"Hello Strada + WebView"</span>);
+    WebView::<span class="func">set_size</span>(<span class="sigil">$w</span>, <span class="number">520</span>, <span class="number">360</span>, WebView::<span class="func">HINT_NONE</span>());
+
+    <span class="keyword">my</span> <span class="type">hash</span> <span class="sigil">%state</span> = (<span class="string">"count"</span> =&gt; <span class="number">0</span>);
+
+    <span class="comment"># Expose window.greet(name) to JavaScript</span>
+    WebView::<span class="func">bind_sync</span>(<span class="sigil">$w</span>, <span class="string">"greet"</span>, <span class="keyword">func</span> (<span class="type">str</span> <span class="sigil">$req_json</span>) <span class="type">str</span> {
+        <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$args</span> = JSON::<span class="func">decode</span>(<span class="sigil">$req_json</span>);
+        <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$name</span> = <span class="func">size</span>(<span class="sigil">$args</span>) &gt; <span class="number">0</span> ? <span class="sigil">$args</span>-&gt;[<span class="number">0</span>] : <span class="string">"Strada"</span>;
+        <span class="sigil">$state</span>{<span class="string">"count"</span>} = <span class="sigil">$state</span>{<span class="string">"count"</span>} + <span class="number">1</span>;
+        <span class="keyword">return</span> JSON::<span class="func">encode</span>({
+            <span class="string">"message"</span> =&gt; <span class="string">"Hello, "</span> . <span class="sigil">$name</span> . <span class="string">"!"</span>,
+            <span class="string">"count"</span>   =&gt; <span class="sigil">$state</span>{<span class="string">"count"</span>}
+        });
+    });
+
+    WebView::<span class="func">set_html</span>(<span class="sigil">$w</span>, <span class="string">"&lt;!doctype html&gt;&lt;body&gt;
+        &lt;input id='name' value='World'&gt;
+        &lt;button onclick='go()'&gt;Greet&lt;/button&gt;
+        &lt;p id='out'&gt;&lt;/p&gt;
+        &lt;script&gt;
+            async function go() {
+                const res = await greet(document.getElementById('name').value);
+                document.getElementById('out').textContent = res.message + ' (' + res.count + ')';
+            }
+        &lt;/script&gt;
+    &lt;/body&gt;"</span>);
+
+    WebView::<span class="func">run</span>(<span class="sigil">$w</span>);
+    WebView::<span class="func">destroy</span>(<span class="sigil">$w</span>);
+    <span class="keyword">return</span> <span class="number">0</span>;
+}</code></pre>
+
+            <h2 id="rpc">How-To: Synchronous vs. Asynchronous RPC</h2>
+
+            <p><code>WebView</code> offers two binding modes depending on whether your handler completes immediately or asynchronously (for example, after network I/O or a background task):</p>
+
+            <ul>
+                <li><strong><code>WebView::bind_sync($w, $name, func (str $req_json) str { ... })</code></strong> — Return any valid JSON string (or <code>undef</code> for JS <code>undefined</code>) and the binding resolves the JS Promise automatically.</li>
+                <li><strong><code>WebView::bind($w, $name, func (str $id, str $req_json) void { ... })</code></strong> — Receives the call <code>$id</code> so you can resolve or reject the Promise later via <code>WebView::return_result($w, $id, $status, $json)</code> (<code>$status == 0</code> resolves; non-zero rejects).</li>
+            </ul>
+
+<pre><code><span class="comment"># Async binding with explicit error handling</span>
+WebView::<span class="func">bind</span>(<span class="sigil">$w</span>, <span class="string">"divide"</span>, <span class="keyword">func</span> (<span class="type">str</span> <span class="sigil">$id</span>, <span class="type">str</span> <span class="sigil">$req</span>) <span class="type">void</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$args</span> = JSON::<span class="func">decode</span>(<span class="sigil">$req</span>);
+    <span class="keyword">if</span> (<span class="sigil">$args</span>-&gt;[<span class="number">1</span>] == <span class="number">0</span>) {
+        WebView::<span class="func">return_result</span>(<span class="sigil">$w</span>, <span class="sigil">$id</span>, <span class="number">1</span>, WebView::<span class="func">json_quote</span>(<span class="string">"Division by zero"</span>));
+        <span class="keyword">return</span>;
+    }
+    WebView::<span class="func">return_result</span>(<span class="sigil">$w</span>, <span class="sigil">$id</span>, <span class="number">0</span>, <span class="string">""</span> . (<span class="sigil">$args</span>-&gt;[<span class="number">0</span>] / <span class="sigil">$args</span>-&gt;[<span class="number">1</span>]));
+});</code></pre>
+
+            <h2 id="eval-dispatch">How-To: Calling JS &amp; Thread-Safe Dispatch</h2>
+
+            <ul>
+                <li><strong>Inject startup scripts:</strong> <code>WebView::init_js($w, $js)</code> runs JavaScript automatically before <code>window.onload</code> on every page load.</li>
+                <li><strong>Evaluate JS live:</strong> <code>WebView::eval($w, "updateBadge(42);")</code> pushes updates from Strada to the DOM.</li>
+                <li><strong>Schedule onto the UI thread:</strong> <code>WebView::dispatch($w, func (int $wv) void { ... })</code> safely invokes UI updates or <code>WebView::terminate($wv)</code> on the main loop thread.</li>
+                <li><strong>Load external URLs:</strong> <code>WebView::navigate($w, "http://127.0.0.1:8080")</code> pairs well with a local <a href="../docs/cannoli/index.html">Cannoli</a> server.</li>
+            </ul>
+
+            <h2 id="compiling">Compiling Your Own Program</h2>
+
+<pre><code><span class="comment"># macOS</span>
+strada -DWEBVIEW_STATIC -I/path/to/strada-ui/webview/vendor/webview/core/include \
+    myapp.strada -o myapp \
+    /path/to/strada-ui/webview/build/libwebview.a \
+    -Wl,-framework,WebKit -Wl,-framework,Cocoa -lc++ -ldl
+
+<span class="comment"># Print exact flags for your current OS</span>
+make -C /path/to/strada-ui/webview flags</code></pre>
+
+            <p>See <code>webview/examples/notes.strada</code> for a full interactive CRUD Notes app using <code>WebView</code> + <code>JSON</code>.</p>
+
+            <div class="page-nav">
+                <a href="gtk4.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">GTK 4 Guide</span>
+                </a>
+                <a href="mobile.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">iOS &amp; Android Guide</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../index.html">Strada</a> &middot; <a href="https://github.com/strada-lang/strada-ui/tree/main/webview">webview on GitHub</a> &middot; <a href="index.html">UI Overview</a></p>
+    </footer>
+</body>
+</html>

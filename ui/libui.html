@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>libui (libui-ng) — Strada UI</title>
+    <meta name="description" content="Tutorial and how-to guide for building native macOS, Linux, and Windows desktop apps in Strada with libui-ng.">
+    <link rel="stylesheet" href="../docs/style.css">
+</head>
+<body>
+    <nav>
+        <a href="../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../docs/quickstart.html">QuickStart</a></li>
+            <li><a href="../docs/index.html">Docs</a></li>
+            <li><a href="index.html" style="color:var(--text);">UI</a></li>
+            <li><a href="../perla/index.html">perla</a></li>
+            <li><a href="https://github.com/strada-lang/strada-ui">strada-ui GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Strada UI</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+            </ul>
+            <h3>Desktop Toolkits</h3>
+            <ul>
+                <li><a href="libui.html" class="active">libui (libui-ng)</a></li>
+                <li><a href="gtk4.html">GTK 4 (gtk4)</a></li>
+                <li><a href="webview.html">WebView (WebView)</a></li>
+            </ul>
+            <h3>Mobile</h3>
+            <ul>
+                <li><a href="mobile.html">iOS &amp; Android (mobile)</a></li>
+            </ul>
+            <h3>On This Page</h3>
+            <ul>
+                <li><a href="#install">Prerequisites &amp; Build</a></li>
+                <li><a href="#tutorial">Tutorial: First App</a></li>
+                <li><a href="#layouts">How-To: Layouts</a></li>
+                <li><a href="#menus-dialogs">How-To: Menus &amp; Dialogs</a></li>
+                <li><a href="#drawing">How-To: 2D Canvas</a></li>
+                <li><a href="#compiling">Compiling Your App</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../index.html">Home</a> / <a href="index.html">UI</a> / libui
+            </div>
+
+            <h1><span>libui</span> (libui-ng)</h1>
+            <p class="subtitle">Truly native OS widgets — Cocoa/AppKit on macOS, GTK 3 on Linux, and Win32 on Windows — from a single compact Strada module.</p>
+
+            <h2 id="install">Prerequisites &amp; Building</h2>
+
+            <p>The <code>libui/</code> directory automatically clones and builds <code>libui-ng</code> as a static library (<code>libui.a</code>) using Meson and Ninja, so your executables have no extra shared library to bundle.</p>
+
+            <table>
+                <thead>
+                    <tr><th>Platform</th><th>Install Dependencies</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><strong>macOS</strong></td><td><code>brew install meson ninja</code> (Xcode Command Line Tools provides Cocoa/AppKit)</td></tr>
+                    <tr><td><strong>Debian / Ubuntu</strong></td><td><code>sudo apt install meson ninja-build libgtk-3-dev pkg-config</code></td></tr>
+                    <tr><td><strong>Fedora</strong></td><td><code>sudo dnf install meson ninja-build gtk3-devel pkgconf-pkg-config</code></td></tr>
+                    <tr><td><strong>Windows (MSYS2)</strong></td><td><code>pacman -S mingw-w64-x86_64-meson mingw-w64-x86_64-ninja mingw-w64-x86_64-gcc</code></td></tr>
+                </tbody>
+            </table>
+
+<pre><code>cd strada-ui/libui
+make          <span class="comment"># builds vendor/libui-ng/build/meson-out/libui.a, libui.o, and examples</span>
+make test     <span class="comment"># runs 26 automated widget &amp; callback tests</span>
+
+./examples/hello
+./examples/gallery
+./examples/drawing</code></pre>
+
+            <h2 id="tutorial">Tutorial: Your First Native App</h2>
+
+            <p>Every <code>libui</code> application follows the same lifecycle: call <code>libui::init_or_die()</code>, build your window and widgets, attach callbacks, show the window with <code>libui::control_show($win)</code>, run the event loop with <code>libui::run()</code>, and finish with <code>libui::uninit()</code>.</p>
+
+<pre><code><span class="keyword">use</span> lib <span class="string">"/path/to/strada-ui/libui"</span>;
+<span class="keyword">use</span> libui;
+
+<span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
+    libui::<span class="func">init_or_die</span>();
+
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$win</span> = libui::<span class="func">new_window</span>(<span class="string">"Hello Strada"</span>, <span class="number">380</span>, <span class="number">160</span>, <span class="number">0</span>);
+    libui::<span class="func">window_set_margined</span>(<span class="sigil">$win</span>, <span class="number">1</span>);
+
+    <span class="comment"># Return 1 from window_on_closing to allow the window to close</span>
+    libui::<span class="func">window_on_closing</span>(<span class="sigil">$win</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$w</span>) <span class="type">int</span> {
+        libui::<span class="func">quit</span>();
+        <span class="keyword">return</span> <span class="number">1</span>;
+    });
+
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$vbox</span>  = libui::<span class="func">new_vertical_box</span>();
+    libui::<span class="func">box_set_padded</span>(<span class="sigil">$vbox</span>, <span class="number">1</span>);
+
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$label</span> = libui::<span class="func">new_label</span>(<span class="string">"Enter your name:"</span>);
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$entry</span> = libui::<span class="func">new_entry</span>();
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$btn</span>   = libui::<span class="func">new_button</span>(<span class="string">"Greet"</span>);
+
+    <span class="comment"># Keep mutable callback state in a hash (shared across closures)</span>
+    <span class="keyword">my</span> <span class="type">hash</span> <span class="sigil">%state</span> = (<span class="string">"clicks"</span> =&gt; <span class="number">0</span>);
+
+    libui::<span class="func">button_on_clicked</span>(<span class="sigil">$btn</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$b</span>) <span class="type">void</span> {
+        <span class="sigil">$state</span>{<span class="string">"clicks"</span>} = <span class="sigil">$state</span>{<span class="string">"clicks"</span>} + <span class="number">1</span>;
+        <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$name</span> = libui::<span class="func">entry_text</span>(<span class="sigil">$entry</span>);
+        libui::<span class="func">label_set_text</span>(<span class="sigil">$label</span>, <span class="string">"Hello, "</span> . <span class="sigil">$name</span> . <span class="string">"! ("</span> . <span class="sigil">$state</span>{<span class="string">"clicks"</span>} . <span class="string">")"</span>);
+    });
+
+    libui::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$label</span>, <span class="number">0</span>);
+    libui::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$entry</span>, <span class="number">0</span>);
+    libui::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$btn</span>, <span class="number">0</span>);
+    libui::<span class="func">window_set_child</span>(<span class="sigil">$win</span>, <span class="sigil">$vbox</span>);
+
+    libui::<span class="func">control_show</span>(<span class="sigil">$win</span>);
+    libui::<span class="func">run</span>();
+    libui::<span class="func">uninit</span>();
+    <span class="keyword">return</span> <span class="number">0</span>;
+}</code></pre>
+
+            <div class="info-box">
+                <strong>Callback Lifetime</strong>
+                <code>libui.strada</code> retains every Strada closure registered on a widget, timer, or area. Replacing a callback releases the previous closure, and <code>libui::uninit()</code> releases all remaining closures cleanly before exit.
+            </div>
+
+            <h2 id="layouts">How-To: Containers &amp; Layouts</h2>
+
+            <p>A <code>uiWindow</code> holds a single root child control. Compose complex layouts by nesting containers:</p>
+
+            <ul>
+                <li><strong>Boxes:</strong> <code>new_vertical_box()</code> / <code>new_horizontal_box()</code> with <code>box_append($box, $child, $stretchy)</code>. Pass <code>1</code> for <code>$stretchy</code> to let a control fill remaining space.</li>
+                <li><strong>Forms:</strong> <code>new_form()</code> aligns labeled rows automatically with <code>form_append($form, "Label:", $widget, $stretchy)</code>.</li>
+                <li><strong>Tabs &amp; Groups:</strong> <code>new_tab()</code> + <code>tab_append($tab, "Page Name", $child)</code>, and <code>new_group("Title")</code> + <code>group_set_child($grp, $child)</code>.</li>
+                <li><strong>Grids:</strong> <code>new_grid()</code> + <code>grid_append($grid, $c, $col, $row, $xspan, $yspan, $hexpand, $halign, $vexpand, $valign)</code>.</li>
+            </ul>
+
+<pre><code><span class="comment"># Synchronize a spinbox, slider, and progress bar inside a labeled Form</span>
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$form</span>   = libui::<span class="func">new_form</span>();
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$spin</span>   = libui::<span class="func">new_spinbox</span>(<span class="number">0</span>, <span class="number">100</span>);
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$slider</span> = libui::<span class="func">new_slider</span>(<span class="number">0</span>, <span class="number">100</span>);
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$pbar</span>   = libui::<span class="func">new_progress_bar</span>();
+libui::<span class="func">form_set_padded</span>(<span class="sigil">$form</span>, <span class="number">1</span>);
+
+libui::<span class="func">slider_on_changed</span>(<span class="sigil">$slider</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$s</span>) <span class="type">void</span> {
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$v</span> = libui::<span class="func">slider_value</span>(<span class="sigil">$s</span>);
+    libui::<span class="func">spinbox_set_value</span>(<span class="sigil">$spin</span>, <span class="sigil">$v</span>);
+    libui::<span class="func">progress_bar_set_value</span>(<span class="sigil">$pbar</span>, <span class="sigil">$v</span>);
+});
+
+libui::<span class="func">form_append</span>(<span class="sigil">$form</span>, <span class="string">"Value:"</span>, <span class="sigil">$spin</span>, <span class="number">0</span>);
+libui::<span class="func">form_append</span>(<span class="sigil">$form</span>, <span class="string">"Slider:"</span>, <span class="sigil">$slider</span>, <span class="number">0</span>);
+libui::<span class="func">form_append</span>(<span class="sigil">$form</span>, <span class="string">"Progress:"</span>, <span class="sigil">$pbar</span>, <span class="number">0</span>);</code></pre>
+
+            <h2 id="menus-dialogs">How-To: Native Menus &amp; Dialogs</h2>
+
+            <p>Create application menus <em>before</em> creating a window with <code>has_menubar = 1</code>. On macOS, <code>menu_append_quit_item</code> and <code>menu_append_about_item</code> are placed in the standard Apple application menu automatically.</p>
+
+<pre><code><span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$file_menu</span> = libui::<span class="func">new_menu</span>(<span class="string">"File"</span>);
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$mi_open</span>   = libui::<span class="func">menu_append_item</span>(<span class="sigil">$file_menu</span>, <span class="string">"Open..."</span>);
+libui::<span class="func">menu_append_separator</span>(<span class="sigil">$file_menu</span>);
+libui::<span class="func">menu_append_quit_item</span>(<span class="sigil">$file_menu</span>);
+
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$win</span> = libui::<span class="func">new_window</span>(<span class="string">"Editor"</span>, <span class="number">640</span>, <span class="number">480</span>, <span class="number">1</span>);
+
+libui::<span class="func">menu_item_on_clicked</span>(<span class="sigil">$mi_open</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$item</span>, <span class="type">int</span> <span class="sigil">$w</span>) <span class="type">void</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$path</span> = libui::<span class="func">open_file</span>(<span class="sigil">$w</span>);
+    <span class="keyword">if</span> (<span class="func">defined</span>(<span class="sigil">$path</span>)) {
+        libui::<span class="func">msg_box</span>(<span class="sigil">$w</span>, <span class="string">"Opened"</span>, <span class="sigil">$path</span>);
+    }
+});</code></pre>
+
+            <p>Available native dialogs: <code>open_file($win)</code>, <code>open_folder($win)</code>, <code>save_file($win)</code> (all return <code>undef</code> when cancelled), <code>msg_box($win, $title, $desc)</code>, and <code>msg_box_error($win, $title, $desc)</code>.</p>
+
+            <h2 id="drawing">How-To: Custom 2D Drawing (<code>uiArea</code>)</h2>
+
+            <p><code>libui::new_area({...})</code> creates a hardware-accelerated 2D canvas (CoreGraphics on macOS, Cairo on Linux, Direct2D on Windows) with callbacks for <code>draw</code>, <code>mouse_event</code>, <code>mouse_crossed</code>, and <code>key_event</code>:</p>
+
+<pre><code><span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$area</span> = libui::<span class="func">new_area</span>({
+    <span class="string">"draw"</span> =&gt; <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$a</span>, <span class="type">scalar</span> <span class="sigil">$p</span>) <span class="type">void</span> {
+        <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$ctx</span> = <span class="sigil">$p</span>-&gt;{<span class="string">"context"</span>};
+        libui::<span class="func">draw_fill_rect</span>(<span class="sigil">$ctx</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="sigil">$p</span>-&gt;{<span class="string">"area_width"</span>}, <span class="sigil">$p</span>-&gt;{<span class="string">"area_height"</span>},
+                              <span class="number">0.11</span>, <span class="number">0.13</span>, <span class="number">0.17</span>, <span class="number">1.0</span>);
+        libui::<span class="func">draw_fill_circle</span>(<span class="sigil">$ctx</span>, <span class="number">120.0</span>, <span class="number">90.0</span>, <span class="number">36.0</span>, <span class="number">0.3</span>, <span class="number">0.88</span>, <span class="number">0.75</span>, <span class="number">1.0</span>);
+        libui::<span class="func">draw_text</span>(<span class="sigil">$ctx</span>, <span class="string">"Strada Canvas"</span>, <span class="number">20.0</span>, <span class="number">20.0</span>, <span class="number">300.0</span>, <span class="string">""</span>, <span class="number">15.0</span>,
+                         <span class="number">0.95</span>, <span class="number">0.95</span>, <span class="number">1.0</span>, <span class="number">1.0</span>, libui::<span class="func">TEXT_ALIGN_LEFT</span>());
+    },
+    <span class="string">"mouse_event"</span> =&gt; <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$a</span>, <span class="type">scalar</span> <span class="sigil">$ev</span>) <span class="type">void</span> {
+        <span class="keyword">if</span> (<span class="sigil">$ev</span>-&gt;{<span class="string">"down"</span>} == <span class="number">1</span>) {
+            libui::<span class="func">area_queue_redraw_all</span>(<span class="sigil">$a</span>);
+        }
+    }
+});</code></pre>
+
+            <p>See <code>libui/examples/drawing.strada</code> for a complete interactive canvas example and <code>libui/examples/gallery.strada</code> for all controls.</p>
+
+            <h2 id="compiling">Compiling Your Own Program</h2>
+
+            <p>Run <code>make -C strada-ui/libui flags</code> to print the exact compiler and linker flags for your OS:</p>
+
+<pre><code><span class="comment"># macOS</span>
+strada -I/path/to/strada-ui/libui/vendor/libui-ng \
+    myapp.strada -o myapp \
+    /path/to/strada-ui/libui/vendor/libui-ng/build/meson-out/libui.a \
+    -Wl,-framework,Foundation -Wl,-framework,AppKit -lobjc
+
+<span class="comment"># Linux</span>
+strada -I/path/to/strada-ui/libui/vendor/libui-ng \
+    myapp.strada -o myapp \
+    /path/to/strada-ui/libui/vendor/libui-ng/build/meson-out/libui.a \
+    $(pkg-config --libs gtk+-3.0) -lm -ldl</code></pre>
+
+            <div class="page-nav">
+                <a href="index.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">UI Overview</span>
+                </a>
+                <a href="gtk4.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">GTK 4 Guide</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../index.html">Strada</a> &middot; <a href="https://github.com/strada-lang/strada-ui/tree/main/libui">libui on GitHub</a> &middot; <a href="index.html">UI Overview</a></p>
+    </footer>
+</body>
+</html>

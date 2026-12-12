@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Strada UI — Cross-Platform Desktop &amp; Mobile UI for Strada</title>
+    <meta name="description" content="Build native desktop and mobile apps in Strada with strada-ui: libui-ng, GTK 4, WebView, and iOS/Android templates.">
+    <link rel="stylesheet" href="../docs/style.css">
+</head>
+<body>
+    <nav>
+        <a href="../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../docs/quickstart.html">QuickStart</a></li>
+            <li><a href="../docs/index.html">Docs</a></li>
+            <li><a href="index.html" style="color:var(--text);">UI</a></li>
+            <li><a href="../perla/index.html">perla</a></li>
+            <li><a href="https://github.com/strada-lang/strada-ui">strada-ui GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Strada UI</h3>
+            <ul>
+                <li><a href="index.html" class="active">Overview</a></li>
+            </ul>
+            <h3>Desktop Toolkits</h3>
+            <ul>
+                <li><a href="libui.html">libui (libui-ng)</a></li>
+                <li><a href="gtk4.html">GTK 4 (gtk4)</a></li>
+                <li><a href="webview.html">WebView (WebView)</a></li>
+            </ul>
+            <h3>Mobile</h3>
+            <ul>
+                <li><a href="mobile.html">iOS &amp; Android (mobile)</a></li>
+            </ul>
+            <h3>Strada</h3>
+            <ul>
+                <li><a href="../index.html">&larr; Strada Home</a></li>
+                <li><a href="../docs/index.html">Documentation</a></li>
+                <li><a href="../docs/c-interop.html">C Interop Guide</a></li>
+                <li><a href="https://github.com/strada-lang/strada-ui">GitHub Repository</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../index.html">Home</a> / UI
+            </div>
+
+            <h1>Strada <span>UI</span></h1>
+            <p class="subtitle">Cross-platform desktop and mobile user interface bindings for Strada, collected in the <a href="https://github.com/strada-lang/strada-ui">strada-ui</a> repository.</p>
+
+            <p>Because Strada compiles directly to native C and supports inline <code>__C__</code> blocks and direct closure invocation (<code>strada_closure_call*_pin</code>), wrapping native C UI toolkits requires no VM bridge, no FFI marshaling overhead, and no heavy runtime layer. Event callbacks invoke Strada closures directly in-process with proper reference-counted lifetimes.</p>
+
+            <h2>Packages in <code>strada-ui</code></h2>
+
+            <div class="card-grid">
+                <div class="card">
+                    <h4>libui (libui-ng)</h4>
+                    <p>Lightweight, truly native OS controls — Cocoa on macOS, GTK 3 on Linux, Win32 on Windows — compiled into a single static library.</p>
+                    <p style="margin-top:0.8rem;"><a href="libui.html">Read tutorial &amp; how-to &rarr;</a></p>
+                </div>
+                <div class="card" style="border-left-color: var(--accent-2);">
+                    <h4>GTK 4 (gtk4)</h4>
+                    <p>Full-featured modern desktop toolkit with CSS styling, HeaderBars, Stacks, ListBox, Cairo 2D drawing, and async native dialogs.</p>
+                    <p style="margin-top:0.8rem;"><a href="gtk4.html">Read tutorial &amp; how-to &rarr;</a></p>
+                </div>
+                <div class="card" style="border-left-color: var(--accent-3);">
+                    <h4>WebView (WebView)</h4>
+                    <p>Native window hosting the OS browser engine (WKWebView, WebKitGTK, WebView2) with two-way JSON RPC to Strada — no Electron bloat.</p>
+                    <p style="margin-top:0.8rem;"><a href="webview.html">Read tutorial &amp; how-to &rarr;</a></p>
+                </div>
+                <div class="card" style="border-left-color: #ffb86c;">
+                    <h4>iOS &amp; Android (mobile)</h4>
+                    <p>AOT-compiled Strada <code>arm64</code> libraries bridged into SwiftUI/WKWebView (iOS) and Kotlin/WebView + JNI (Android).</p>
+                    <p style="margin-top:0.8rem;"><a href="mobile.html">Read tutorial &amp; how-to &rarr;</a></p>
+                </div>
+            </div>
+
+            <h2>Choosing a Toolkit</h2>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Package</th>
+                        <th>Platforms</th>
+                        <th>Native Backends</th>
+                        <th>Best For</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><a href="libui.html"><code>libui</code></a></td>
+                        <td>macOS, Linux, Windows</td>
+                        <td>Cocoa / AppKit, GTK 3, Win32</td>
+                        <td>Small utilities, native OS look, single static archive</td>
+                    </tr>
+                    <tr>
+                        <td><a href="gtk4.html"><code>gtk4</code></a></td>
+                        <td>macOS, Linux, Windows</td>
+                        <td>Quartz/Cocoa, Wayland/X11, Win32</td>
+                        <td>Rich traditional desktop apps, CSS theming, complex layouts</td>
+                    </tr>
+                    <tr>
+                        <td><a href="webview.html"><code>WebView</code></a></td>
+                        <td>macOS, Linux, Windows</td>
+                        <td>WKWebView, WebKitGTK, WebView2</td>
+                        <td>Modern HTML/CSS/JS interfaces backed by fast Strada logic</td>
+                    </tr>
+                    <tr>
+                        <td><a href="mobile.html"><code>mobile</code></a></td>
+                        <td>iOS, Android</td>
+                        <td>SwiftUI + WKWebView, Kotlin + WebView/JNI</td>
+                        <td>iPhone, iPad, and Android apps sharing one Strada codebase</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>Quick Start</h2>
+
+            <p>Each package lives in its own directory inside <code>strada-ui</code> with its own <code>Makefile</code>, runnable examples, and automated test suite. First make sure <code>strada</code> is installed in your <code>PATH</code> (via <code>sudo make install</code> in <code>strada-lang</code>), then clone and build:</p>
+
+<pre><code><span class="comment"># Clone the repository</span>
+git clone https://github.com/strada-lang/strada-ui.git
+cd strada-ui
+
+<span class="comment"># Build all packages and examples</span>
+make
+
+<span class="comment"># Run all automated test suites (82 tests across libui, gtk4, webview, mobile)</span>
+make test
+
+<span class="comment"># Or build and test a single package</span>
+make -C libui all test
+make -C gtk4 all test
+make -C webview all test
+make -C mobile host-test ios</code></pre>
+
+            <h2>How Precompiled UI Modules Work</h2>
+
+            <p>Running <code>make</code> in any desktop package compiles a sibling object file (<code>libui.o</code>, <code>gtk4.o</code>, or <code>WebView.o</code>) via <code>strada -M</code>. When your application writes <code>use libui;</code>, <code>use gtk4;</code>, or <code>use WebView;</code>, the Strada driver automatically links that precompiled <code>.o</code> so incremental builds of your own app stay fast.</p>
+
+            <div class="info-box warning">
+                <strong>Important: Mutating State in Strada UI Callbacks</strong>
+                Strada closures capture <strong>scalar</strong> variables (<code>int</code>, <code>num</code>, <code>str</code>) by value, while <strong>hashes</strong> and <strong>arrays</strong> are shared. Whenever a button click or input handler needs to update shared state, keep that state in a hash (e.g. <code>my hash %state = ("count" =&gt; 0);</code>) or capture a scalar reference (<code>my scalar $ref = \$count;</code> and dereference with <code>$$ref</code>).
+            </div>
+
+            <h2>Repository Layout</h2>
+
+<pre><code>strada-ui/
+├── Makefile            <span class="comment"># Top-level build &amp; test runner</span>
+├── libui/              <span class="comment"># libui-ng bindings, examples (hello, gallery, drawing), tests</span>
+├── gtk4/               <span class="comment"># GTK 4 bindings, examples (hello, gallery, todo), tests</span>
+├── webview/            <span class="comment"># WebView bindings, examples (hello, notes), tests</span>
+└── mobile/             <span class="comment"># Shared MobileBridge + iOS (SwiftUI/XCFramework) &amp; Android (JNI/Kotlin)</span></code></pre>
+
+            <div class="page-nav">
+                <a href="../index.html">
+                    <span class="label">&larr; Back</span>
+                    <span class="title">Strada Home</span>
+                </a>
+                <a href="libui.html" class="next">
+                    <span class="label">Next &rarr;</span>
+                    <span class="title">libui (libui-ng) Guide</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../index.html">Strada</a> &middot; <a href="https://github.com/strada-lang/strada-ui">strada-ui on GitHub</a> &middot; <a href="../docs/index.html">Documentation</a></p>
+    </footer>
+</body>
+</html>

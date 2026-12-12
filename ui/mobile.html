@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iOS &amp; Android Mobile Apps — Strada UI</title>
+    <meta name="description" content="Tutorial and how-to guide for cross-compiling Strada to native iOS (SwiftUI/WKWebView) and Android (Kotlin/JNI/WebView) mobile apps.">
+    <link rel="stylesheet" href="../docs/style.css">
+</head>
+<body>
+    <nav>
+        <a href="../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="../docs/quickstart.html">QuickStart</a></li>
+            <li><a href="../docs/index.html">Docs</a></li>
+            <li><a href="index.html" style="color:var(--text);">UI</a></li>
+            <li><a href="../perla/index.html">perla</a></li>
+            <li><a href="https://github.com/strada-lang/strada-ui">strada-ui GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Strada UI</h3>
+            <ul>
+                <li><a href="index.html">Overview</a></li>
+            </ul>
+            <h3>Desktop Toolkits</h3>
+            <ul>
+                <li><a href="libui.html">libui (libui-ng)</a></li>
+                <li><a href="gtk4.html">GTK 4 (gtk4)</a></li>
+                <li><a href="webview.html">WebView (WebView)</a></li>
+            </ul>
+            <h3>Mobile</h3>
+            <ul>
+                <li><a href="mobile.html" class="active">iOS &amp; Android (mobile)</a></li>
+            </ul>
+            <h3>On This Page</h3>
+            <ul>
+                <li><a href="#how-it-works">How It Works</a></li>
+                <li><a href="#tutorial">Tutorial: Shared Strada App</a></li>
+                <li><a href="#host-test">Testing on Desktop</a></li>
+                <li><a href="#ios">How-To: Build for iOS (Xcode)</a></li>
+                <li><a href="#android">How-To: Build for Android (NDK)</a></li>
+                <li><a href="#native-ui">Using with Pure SwiftUI / Compose</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../index.html">Home</a> / <a href="index.html">UI</a> / iOS &amp; Android
+            </div>
+
+            <h1><span>iOS &amp; Android</span> (mobile)</h1>
+            <p class="subtitle">Compile Strada AOT to native <code>arm64</code> C libraries for iPhone, iPad, and Android — zero JIT, App Store compliant, and sharing one codebase across both platforms.</p>
+
+            <h2 id="how-it-works">How It Works</h2>
+
+            <p><code>stradac</code> compiles your Strada program and all its modules into a single portable C file (<code>build/app.c</code>). Combined with Strada's mobile-ready C runtime (which guards desktop-only APIs like <code>system</code>, <code>fork</code>, <code>popen</code>, and <code>ucontext</code> on iOS and Android), Apple's iOS SDK and the Android NDK compile it straight into native mobile machine code:</p>
+
+<pre><code>WebView JS:  await window.stradaCall("addNote", "Buy milk", "Today")
+                 │                              │
+                 ▼ (iOS)                        ▼ (Android)
+   Swift WKScriptMessageHandler        Kotlin @JavascriptInterface + JNI
+                 │                              │
+                 └──────────► C ABI ◄───────────┘
+                     strada_mobile_rpc(method, args_json)
+                                │
+                                ▼
+                   Compiled Strada (app.c + strada_runtime.c)</code></pre>
+
+            <p>The shared C header <code>mobile/include/strada_mobile.h</code> exposes four functions:</p>
+
+            <table>
+                <thead>
+                    <tr><th>C Function</th><th>Purpose</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>int strada_mobile_init(void)</code></td><td>Initializes the Strada runtime and calls <code>MobileApp::setup()</code> (idempotent).</td></tr>
+                    <tr><td><code>char *strada_mobile_html(void)</code></td><td>Returns the app's UTF-8 HTML document for the WebView.</td></tr>
+                    <tr><td><code>char *strada_mobile_rpc(const char *method, const char *args_json)</code></td><td>Dispatches a JSON-RPC call into Strada and returns <code>{"ok":1,"result":...}</code> or <code>{"ok":0,"error":"..."}</code>.</td></tr>
+                    <tr><td><code>void strada_mobile_free(char *ptr)</code></td><td>Frees any string returned by <code>strada_mobile_html</code> or <code>strada_mobile_rpc</code>.</td></tr>
+                </tbody>
+            </table>
+
+            <h2 id="tutorial">Tutorial: Writing a Shared Mobile App</h2>
+
+            <p>Import <code>MobileBridge</code>, register RPC handlers with <code>MobileBridge::register</code>, and provide your mobile-responsive HTML/CSS/JS UI with <code>MobileBridge::set_html</code>:</p>
+
+<pre><code><span class="keyword">use</span> lib <span class="string">"strada"</span>;
+<span class="keyword">use</span> MobileBridge;
+<span class="keyword">use</span> JSON;
+
+<span class="keyword">package</span> <span class="type">MobileApp</span>;
+
+<span class="keyword">our</span> <span class="type">array</span> <span class="sigil">@notes</span> = ();
+
+<span class="keyword">func</span> <span class="func">setup</span>() <span class="type">void</span> {
+    <span class="sigil">@notes</span> = ({ <span class="string">"id"</span> =&gt; <span class="number">1</span>, <span class="string">"title"</span> =&gt; <span class="string">"Hello from Strada!"</span>, <span class="string">"done"</span> =&gt; <span class="number">0</span> });
+
+    MobileBridge::<span class="func">register</span>(<span class="string">"listNotes"</span>, <span class="keyword">func</span> (<span class="type">scalar</span> <span class="sigil">$args</span>) <span class="type">scalar</span> {
+        <span class="keyword">return</span> \<span class="sigil">@notes</span>;
+    });
+
+    MobileBridge::<span class="func">register</span>(<span class="string">"addNote"</span>, <span class="keyword">func</span> (<span class="type">scalar</span> <span class="sigil">$args</span>) <span class="type">scalar</span> {
+        <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$title</span> = <span class="func">trim</span>(<span class="string">""</span> . <span class="sigil">$args</span>-&gt;[<span class="number">0</span>]);
+        <span class="keyword">if</span> (<span class="func">length</span>(<span class="sigil">$title</span>) == <span class="number">0</span>) { <span class="keyword">throw</span> <span class="string">"Title cannot be empty"</span>; }
+        <span class="func">push</span>(<span class="sigil">@notes</span>, { <span class="string">"id"</span> =&gt; <span class="func">size</span>(<span class="sigil">@notes</span>) + <span class="number">1</span>, <span class="string">"title"</span> =&gt; <span class="sigil">$title</span>, <span class="string">"done"</span> =&gt; <span class="number">0</span> });
+        <span class="keyword">return</span> \<span class="sigil">@notes</span>;
+    });
+
+    MobileBridge::<span class="func">set_html</span>(<span class="string">"&lt;!doctype html&gt;...&lt;script&gt;
+        // Call Strada handlers asynchronously from either iOS or Android:
+        const notes = await window.stradaCall('listNotes');
+    &lt;/script&gt;"</span>);
+}</code></pre>
+
+            <p>Exceptions thrown inside any Strada RPC handler are caught automatically by <code>MobileBridge</code> and returned to JavaScript as a rejected Promise with the error message.</p>
+
+            <h2 id="host-test">Testing Your Mobile Logic on Desktop</h2>
+
+            <p>Before opening Xcode or Android Studio, compile and run the native C test harness (<code>mobile/t/test_mobile.c</code>) right on your development machine to test every RPC endpoint in milliseconds:</p>
+
+<pre><code>cd strada-ui/mobile
+make host-test</code></pre>
+
+            <h2 id="ios">How-To: Building for iPhone &amp; iPad (iOS)</h2>
+
+            <p>On macOS with Xcode installed, one command compiles your Strada app + runtime for both real <code>arm64</code> iOS devices (<code>iphoneos</code>) and the iOS Simulator (<code>iphonesimulator</code>), packages <code>build/StradaApp.xcframework</code>, and verifies linking the SwiftUI host app:</p>
+
+<pre><code>cd strada-ui/mobile
+make ios</code></pre>
+
+            <div class="steps">
+                <div class="step">
+                    <h3>Create an iOS App in Xcode</h3>
+                    <p>Choose <strong>File &rarr; New &rarr; Project &rarr; iOS App</strong> with the SwiftUI interface.</p>
+                </div>
+                <div class="step">
+                    <h3>Add <code>StradaApp.xcframework</code></h3>
+                    <p>Drag <code>mobile/build/StradaApp.xcframework</code> into <strong>Frameworks, Libraries, and Embedded Content</strong> (select <em>Do Not Embed</em> — it is statically linked).</p>
+                </div>
+                <div class="step">
+                    <h3>Add the SwiftUI Bridge</h3>
+                    <p>Add <code>mobile/ios/StradaMobileApp.swift</code> to your target, set <strong>Objective-C Bridging Header</strong> to <code>mobile/ios/StradaApp-Bridging-Header.h</code>, and add <code>mobile/include</code> to <strong>Header Search Paths</strong>.</p>
+                </div>
+                <div class="step">
+                    <h3>Build &amp; Run</h3>
+                    <p>Run on the iOS Simulator or deploy directly to an iPhone. Swift invokes <code>strada_mobile_rpc</code> on a background dispatch queue so the UI stays smooth at 60/120 fps.</p>
+                </div>
+            </div>
+
+            <div class="info-box success">
+                <strong>App Store Compliance</strong>
+                Strada compiles AOT to native <code>arm64</code> machine code (no JIT, no interpreter bytecode download) and compiles out <code>system()</code>, <code>fork()</code>, <code>exec*()</code>, and <code>popen()</code> automatically when <code>TARGET_OS_IPHONE</code> is defined.
+            </div>
+
+            <h2 id="android">How-To: Building for Android (NDK + JNI)</h2>
+
+            <p>The <code>mobile/android/</code> directory includes both a standalone NDK build script and a full Gradle + CMake + Kotlin project:</p>
+
+            <h3>Option A: Standalone NDK Build</h3>
+<pre><code>cd strada-ui/mobile
+ANDROID_NDK_HOME=/path/to/android-ndk make android
+<span class="comment"># Outputs:</span>
+<span class="comment">#   build/android/jniLibs/arm64-v8a/libstrada_app.so</span>
+<span class="comment">#   build/android/jniLibs/x86_64/libstrada_app.so</span></code></pre>
+
+            <h3>Option B: Android Studio (Gradle + CMake)</h3>
+            <ol>
+                <li>Run <code>make transpile</code> in <code>strada-ui/mobile</code> to generate <code>build/app.c</code>.</li>
+                <li>Open <code>strada-ui/mobile/android/</code> in Android Studio.</li>
+                <li>Gradle runs <code>android/jni/CMakeLists.txt</code> to compile <code>build/app.c</code>, <code>strada_runtime.c</code>, and <code>strada_jni.c</code> into <code>libstrada_app.so</code>, which <code>StradaBridge.kt</code> loads via <code>System.loadLibrary("strada_app")</code> and exposes to the WebView as <code>window.StradaAndroid</code>.</li>
+            </ol>
+
+            <h2 id="native-ui">Using Pure SwiftUI or Jetpack Compose?</h2>
+
+            <p>You don't have to use a WebView if you prefer 100% native mobile UI controls. Keep the exact same build pipeline (<code>make ios</code> / <code>make android</code>) and call <code>strada_mobile_rpc("listNotes", "[]")</code> — or your own <code>extern func</code> C entry points — directly from SwiftUI views or Jetpack Compose ViewModels.</p>
+
+            <div class="page-nav">
+                <a href="webview.html">
+                    <span class="label">&larr; Previous</span>
+                    <span class="title">WebView Guide</span>
+                </a>
+                <a href="index.html" class="next">
+                    <span class="label">Overview &rarr;</span>
+                    <span class="title">Strada UI Home</span>
+                </a>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        <p><a href="../index.html">Strada</a> &middot; <a href="https://github.com/strada-lang/strada-ui/tree/main/mobile">mobile on GitHub</a> &middot; <a href="index.html">UI Overview</a></p>
+    </footer>
+</body>
+</html>

@@ -641,6 +641,7 @@
             <li><a href="#features">Features</a></li>
             <li><a href="#examples">Examples</a></li>
             <li><a href="docs/benchmarks.html">Benchmarks</a></li>
+            <li><a href="ui/index.html">UI</a></li>
             <li><a href="perla/index.html">perla</a></li>
             <li><a href="docs/index.html">Docs</a></li>
             <li class="nav-cta-li"><a href="https://github.com/strada-lang/strada-lang" class="nav-cta">GitHub ↗</a></li>
@@ -806,6 +807,38 @@
                     <p>Perl-style array transforms with <code>$_</code> and blocks. Build lookup hashes with <code>map { $_ =&gt; 1 }</code>.</p>
                 </div>
             </div>
+        </div>
+    </section>
+
+    <!-- ================= DESKTOP & MOBILE UI ================= -->
+    <section id="ui" class="bench-section">
+        <div class="wrap">
+            <div class="section-head center reveal">
+                <div class="eyebrow">// desktop &amp; mobile ui</div>
+                <h2>Native UI on every platform.</h2>
+                <p>The <a href="https://github.com/strada-lang/strada-ui" style="color:var(--accent-2);text-decoration:none;"><strong>strada-ui</strong></a> repository provides cross-platform C-level UI bindings for macOS, Linux, Windows, iOS, and Android — compiled natively with zero VM bridge overhead.</p>
+            </div>
+
+            <div class="split">
+                <div class="perl-card reveal">
+                    <h3>libui (libui-ng)</h3>
+                    <p>Lightweight, truly native OS controls — Cocoa on macOS, GTK 3 on Linux, Win32 on Windows — statically linked into a single binary. Includes forms, tabs, menus, dialogs, and 2D vector drawing. <a href="ui/libui.html">Tutorial &amp; how-to →</a></p>
+                </div>
+                <div class="perl-card reveal">
+                    <h3>GTK 4</h3>
+                    <p>Full-featured modern desktop toolkit with CSS styling, <code>HeaderBar</code>, <code>Stack</code>, <code>ListBox</code>, Cairo 2D drawing, and async dialogs — with automatic GObject closure cleanup. <a href="ui/gtk4.html">Tutorial &amp; how-to →</a></p>
+                </div>
+                <div class="perl-card reveal">
+                    <h3>WebView</h3>
+                    <p>Native window hosting the OS browser engine (WKWebView, WebKitGTK, WebView2) with two-way JSON RPC into Strada. Modern HTML/CSS/JS UIs without bundling Chromium. <a href="ui/webview.html">Tutorial &amp; how-to →</a></p>
+                </div>
+                <div class="perl-card reveal">
+                    <h3>iOS &amp; Android Mobile</h3>
+                    <p>Compile Strada AOT to native <code>arm64</code> libraries (<code>XCFramework</code> for iOS SwiftUI/WKWebView, JNI <code>.so</code> for Android Kotlin/WebView) with zero JIT — App Store compliant. <a href="ui/mobile.html">Tutorial &amp; how-to →</a></p>
+                </div>
+            </div>
+
+            <p class="cta-line reveal">Explore all four packages, build guides, and runnable examples — <a href="ui/index.html">Visit the Strada UI section →</a></p>
         </div>
     </section>
 
@@ -1182,6 +1215,7 @@
                     <a href="docs/reference.html">Reference</a>
                     <a href="docs/benchmarks.html">Benchmarks</a>
                     <a href="docs/cannoli/index.html">Cannoli</a>
+                    <a href="ui/index.html">UI</a>
                     <a href="perla/index.html">perla</a>
                 </div>
             </div>
