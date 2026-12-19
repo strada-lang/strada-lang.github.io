@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Benchmarks - Strada vs Perl vs Python vs Ruby vs Node.js vs PHP | Performance</title>
-    <meta name="description" content="Strada benchmark results compared to Perl, Python, Ruby, Node.js, and PHP. Strada is 214x faster than Perl at compute, 507x faster at function calls, and beats every language on every benchmark.">
+    <meta name="description" content="Strada benchmark results compared to Perl, Python, Ruby, Node.js, and PHP. Strada is 213x faster than Perl at compute, 503x faster at function calls, and beats every language on every benchmark.">
     <link rel="stylesheet" href="style.css">
     <style>
         .bench-table {
@@ -237,22 +237,22 @@
 
             <div class="highlight-card">
                 <div class="stat">
-                    <div class="stat-number">214x</div>
+                    <div class="stat-number">213x</div>
                     <div class="stat-label">faster than Perl at compute</div>
                 </div>
                 <div class="stat">
-                    <div class="stat-number">507x</div>
+                    <div class="stat-number">503x</div>
                     <div class="stat-label">faster than Perl at functions</div>
                 </div>
                 <div class="stat">
-                    <div class="stat-number">2,025x</div>
+                    <div class="stat-number">2,052x</div>
                     <div class="stat-label">faster than Python at strings</div>
                 </div>
             </div>
 
             <h2>Results</h2>
 
-            <p>All times are wall-clock seconds, best of 3 runs, from the 2026-12-19 sweep (<code>benchmarks/RESULTS_2026-12-19.md</code>). Lower is better. Every language was measured in this sweep. The Functions benchmark finishes in 2.1&nbsp;ms (best of 40 runs), close to the timer&rsquo;s resolution, so its speedups are approximate.</p>
+            <p>All times are wall-clock seconds, best of 3 runs, from the 2026-12-19 sweep (<code>benchmarks/RESULTS_2026-12-19b.md</code>). Lower is better. Every language was measured in this sweep. The Functions benchmark finishes in 2.1&nbsp;ms (best of 40 runs), close to the timer&rsquo;s resolution, so its speedups are approximate.</p>
 
             <table class="bench-table">
                 <thead>
@@ -269,48 +269,48 @@
                 <tbody>
                     <tr>
                         <td>Compute</td>
-                        <td class="winner">0.408s</td>
-                        <td class="slower">87.14s</td>
-                        <td class="slower">25.78s</td>
-                        <td class="slower">18.37s</td>
-                        <td class="slower">2.323s</td>
-                        <td class="slower">11.31s</td>
+                        <td class="winner">0.406s</td>
+                        <td class="slower">86.60s</td>
+                        <td class="slower">25.35s</td>
+                        <td class="slower">18.40s</td>
+                        <td class="slower">2.316s</td>
+                        <td class="slower">11.24s</td>
                     </tr>
                     <tr>
                         <td>Functions</td>
                         <td class="winner">0.0021s</td>
-                        <td class="slower">1.064s</td>
-                        <td class="slower">0.826s</td>
-                        <td class="slower">0.361s</td>
-                        <td class="slower">0.037s</td>
-                        <td class="slower">0.166s</td>
+                        <td class="slower">1.056s</td>
+                        <td class="slower">0.823s</td>
+                        <td class="slower">0.359s</td>
+                        <td class="slower">0.038s</td>
+                        <td class="slower">0.168s</td>
                     </tr>
                     <tr>
                         <td>Strings</td>
-                        <td class="winner">0.063s</td>
+                        <td class="winner">0.062s</td>
                         <td class="slower">0.134s</td>
-                        <td class="slower">127.56s</td>
-                        <td class="slower">55.61s</td>
-                        <td class="slower">0.120s</td>
-                        <td class="slower">0.070s</td>
+                        <td class="slower">127.25s</td>
+                        <td class="slower">55.72s</td>
+                        <td class="slower">0.123s</td>
+                        <td class="slower">0.082s</td>
                     </tr>
                     <tr>
                         <td>Array/Hash</td>
                         <td class="winner">0.105s</td>
-                        <td class="slower">0.548s</td>
-                        <td class="slower">0.466s</td>
-                        <td class="slower">0.641s</td>
-                        <td class="slower">0.455s</td>
-                        <td class="slower">0.128s</td>
+                        <td class="slower">0.551s</td>
+                        <td class="slower">0.475s</td>
+                        <td class="slower">0.603s</td>
+                        <td class="slower">0.445s</td>
+                        <td class="slower">0.123s</td>
                     </tr>
                     <tr>
                         <td>OOP</td>
                         <td class="winner">0.022s</td>
-                        <td class="slower">1.252s</td>
-                        <td class="slower">0.540s</td>
-                        <td class="slower">0.478s</td>
-                        <td class="slower">0.041s</td>
-                        <td class="slower">0.127s</td>
+                        <td class="slower">1.227s</td>
+                        <td class="slower">0.530s</td>
+                        <td class="slower">0.473s</td>
+                        <td class="slower">0.040s</td>
+                        <td class="slower">0.125s</td>
                     </tr>
                 </tbody>
             </table>
@@ -323,19 +323,19 @@
                 <div class="ratio-bar">
                     <span class="ratio-label">Functions</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 100%;">507x faster</div>
+                        <div class="ratio-fill strada" style="width: 100%;">503x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
                     <span class="ratio-label">Compute</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 42%;">214x faster</div>
+                        <div class="ratio-fill strada" style="width: 42%;">213x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
                     <span class="ratio-label">OOP</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 11%;">57x faster</div>
+                        <div class="ratio-fill strada" style="width: 11%;">56x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
@@ -347,7 +347,7 @@
                 <div class="ratio-bar">
                     <span class="ratio-label">Strings</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 1%;">2.1x faster</div>
+                        <div class="ratio-fill strada" style="width: 1%;">2.2x faster</div>
                     </div>
                 </div>
             </div>
@@ -360,31 +360,31 @@
                 <div class="ratio-bar">
                     <span class="ratio-label">Strings</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 100%;">2,025x faster</div>
+                        <div class="ratio-fill strada" style="width: 100%;">2,052x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
                     <span class="ratio-label">Functions</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 19%;">393x faster</div>
+                        <div class="ratio-fill strada" style="width: 19%;">392x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
                     <span class="ratio-label">Compute</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 3%;">63x faster</div>
+                        <div class="ratio-fill strada" style="width: 3%;">62x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
                     <span class="ratio-label">OOP</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 1%;">25x faster</div>
+                        <div class="ratio-fill strada" style="width: 1%;">24x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
                     <span class="ratio-label">Array/Hash</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 1%;">4.4x faster</div>
+                        <div class="ratio-fill strada" style="width: 1%;">4.5x faster</div>
                     </div>
                 </div>
             </div>
@@ -397,13 +397,13 @@
                 <div class="ratio-bar">
                     <span class="ratio-label">Strings</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 100%;">883x faster</div>
+                        <div class="ratio-fill strada" style="width: 100%;">899x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
                     <span class="ratio-label">Functions</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 19%;">172x faster</div>
+                        <div class="ratio-fill strada" style="width: 19%;">171x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
@@ -421,7 +421,7 @@
                 <div class="ratio-bar">
                     <span class="ratio-label">Array/Hash</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 1%;">6.1x faster</div>
+                        <div class="ratio-fill strada" style="width: 1%;">5.7x faster</div>
                     </div>
                 </div>
             </div>
@@ -446,19 +446,19 @@
                 <div class="ratio-bar">
                     <span class="ratio-label">Array/Hash</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 25%;">4.3x faster</div>
+                        <div class="ratio-fill strada" style="width: 23%;">4.2x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
                     <span class="ratio-label">Strings</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 11%;">1.9x faster</div>
+                        <div class="ratio-fill strada" style="width: 11%;">2.0x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
                     <span class="ratio-label">OOP</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 11%;">1.9x faster</div>
+                        <div class="ratio-fill strada" style="width: 10%;">1.8x faster</div>
                     </div>
                 </div>
             </div>
@@ -471,7 +471,7 @@
                 <div class="ratio-bar">
                     <span class="ratio-label">Functions</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 100%;">79x faster</div>
+                        <div class="ratio-fill strada" style="width: 100%;">80x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
@@ -483,19 +483,19 @@
                 <div class="ratio-bar">
                     <span class="ratio-label">OOP</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 7%;">5.8x faster</div>
-                    </div>
-                </div>
-                <div class="ratio-bar">
-                    <span class="ratio-label">Array/Hash</span>
-                    <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 2%;">1.2x faster</div>
+                        <div class="ratio-fill strada" style="width: 7%;">5.7x faster</div>
                     </div>
                 </div>
                 <div class="ratio-bar">
                     <span class="ratio-label">Strings</span>
                     <div class="ratio-track">
-                        <div class="ratio-fill strada" style="width: 1%;">1.1x faster</div>
+                        <div class="ratio-fill strada" style="width: 2%;">1.3x faster</div>
+                    </div>
+                </div>
+                <div class="ratio-bar">
+                    <span class="ratio-label">Array/Hash</span>
+                    <div class="ratio-track">
+                        <div class="ratio-fill strada" style="width: 1%;">1.2x faster</div>
                     </div>
                 </div>
             </div>
@@ -509,22 +509,22 @@
 
             <div class="why-section">
                 <h3>Zero-overhead function calls</h3>
-                <p>Interpreted languages look up function names at runtime. Strada compiles function calls to direct C function calls &mdash; a single <code>call</code> instruction. With inline fast-path wrappers for tagged integer operations, function call overhead approaches zero. This makes Strada <strong>507x faster than Perl</strong>, <strong>393x faster than Python</strong>, <strong>172x faster than Ruby</strong>, <strong>79x faster than PHP</strong>, and <strong>18x faster than Node.js</strong> at function-heavy workloads.</p>
+                <p>Interpreted languages look up function names at runtime. Strada compiles function calls to direct C function calls &mdash; a single <code>call</code> instruction. With inline fast-path wrappers for tagged integer operations, function call overhead approaches zero. This makes Strada <strong>503x faster than Perl</strong>, <strong>392x faster than Python</strong>, <strong>171x faster than Ruby</strong>, <strong>80x faster than PHP</strong>, and <strong>18x faster than Node.js</strong> at function-heavy workloads.</p>
             </div>
 
             <div class="why-section">
                 <h3>Tagged integers: zero-allocation arithmetic</h3>
-                <p>Strada encodes integers directly inside pointers &mdash; no heap allocation, no reference counting, no free. When both operands are <code>int</code>-typed, <code>$a + $b</code> compiles to plain 64-bit C arithmetic; on untyped values it takes an inline tagged-integer fast path (with an overflow check that promotes to an unsigned or floating-point result instead of wrapping). Reference counting and type conversion functions are inlined at every call site, short-circuiting to a single pointer-bit check for the common integer case. This makes compute-heavy code <strong>214x faster than Perl</strong>, <strong>63x faster than Python</strong>, <strong>45x faster than Ruby</strong>, <strong>28x faster than PHP</strong>, and <strong>5.7x faster than Node.js</strong>.</p>
+                <p>Strada encodes integers directly inside pointers &mdash; no heap allocation, no reference counting, no free. When both operands are <code>int</code>-typed, <code>$a + $b</code> compiles to plain 64-bit C arithmetic; on untyped values it takes an inline tagged-integer fast path (with an overflow check that promotes to an unsigned or floating-point result instead of wrapping). Reference counting and type conversion functions are inlined at every call site, short-circuiting to a single pointer-bit check for the common integer case. This makes compute-heavy code <strong>213x faster than Perl</strong>, <strong>62x faster than Python</strong>, <strong>45x faster than Ruby</strong>, <strong>28x faster than PHP</strong>, and <strong>5.7x faster than Node.js</strong>.</p>
             </div>
 
             <div class="why-section">
                 <h3>Refcounted strings: zero-copy sharing</h3>
-                <p>Strada uses <code>StradaString</code> &mdash; a refcounted string with the data stored inline (single allocation). When a string is passed to a function or used as a hash key, Strada increments the reference count instead of copying. String literals appended with <code>.=</code> bypass allocation entirely, appending bytes directly to the existing buffer. Short strings are recycled via a pool. This makes string operations <strong>2,025x faster than Python</strong>, <strong>883x faster than Ruby</strong>, <strong>2.1x faster than Perl</strong>, and <strong>1.9x faster than Node.js</strong>.</p>
+                <p>Strada uses <code>StradaString</code> &mdash; a refcounted string with the data stored inline (single allocation). When a string is passed to a function or used as a hash key, Strada increments the reference count instead of copying. String literals appended with <code>.=</code> bypass allocation entirely, appending bytes directly to the existing buffer. Short strings are recycled via a pool. This makes string operations <strong>2,052x faster than Python</strong>, <strong>899x faster than Ruby</strong>, <strong>2.2x faster than Perl</strong>, and <strong>2.0x faster than Node.js</strong>.</p>
             </div>
 
             <div class="why-section">
                 <h3>Inline accessor &amp; constructor optimization</h3>
-                <p>When you write <code>$self->x()</code> on a <code>has</code> attribute, Strada detects that the method is a simple accessor and compiles it to a direct hash fetch &mdash; skipping method dispatch entirely. For constructors like <code>Point::new("x", 1, "y", 2)</code>, the compiler pre-computes attribute key hashes at compile time, emits direct hash construction code, and devirtualizes method calls for known types. This makes Strada OOP <strong>57x faster than Perl</strong>, <strong>25x faster than Python</strong>, <strong>22x faster than Ruby</strong>, <strong>5.8x faster than PHP</strong>, and <strong>1.9x faster than Node.js</strong>. Arithmetic over <code>num</code> and <code>int</code> accessors inside a method is computed in plain C numbers and written back into the attribute's existing slot, and each such accessor or setter call remembers which slot of the object holds the attribute, so later calls skip the hash lookup.</p>
+                <p>When you write <code>$self->x()</code> on a <code>has</code> attribute, Strada detects that the method is a simple accessor and compiles it to a direct hash fetch &mdash; skipping method dispatch entirely. For constructors like <code>Point::new("x", 1, "y", 2)</code>, the compiler pre-computes attribute key hashes at compile time, emits direct hash construction code, and devirtualizes method calls for known types. This makes Strada OOP <strong>56x faster than Perl</strong>, <strong>24x faster than Python</strong>, <strong>22x faster than Ruby</strong>, <strong>5.7x faster than PHP</strong>, and <strong>1.8x faster than Node.js</strong>. Arithmetic over <code>num</code> and <code>int</code> accessors inside a method is computed in plain C numbers and written back into the attribute's existing slot, and each such accessor or setter call remembers which slot of the object holds the attribute, so later calls skip the hash lookup.</p>
             </div>
 
             <div class="why-section">
