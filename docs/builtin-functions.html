@@ -184,6 +184,25 @@
                 </tbody>
             </table>
 
+            <h3>Threads, mutexes, condition variables (thread::)</h3>
+            <table>
+                <thead><tr><th>Function</th><th>Signature</th><th>Description</th></tr></thead>
+                <tbody>
+                    <tr><td><code>thread::create(fn)</code></td><td><code>closure → scalar</code></td><td>Start a thread running the closure; returns its handle.</td></tr>
+                    <tr><td><code>thread::join(t)</code></td><td><code>scalar → any</code></td><td>Wait for the thread; returns the closure's result.</td></tr>
+                    <tr><td><code>thread::detach(t)</code></td><td><code>scalar → int</code></td><td>Let the thread finish on its own.</td></tr>
+                    <tr><td><code>thread::self()</code></td><td><code>→ int</code></td><td>The calling thread's id.</td></tr>
+                    <tr><td><code>thread::mutex_new()</code></td><td><code>→ scalar</code></td><td>New mutex.</td></tr>
+                    <tr><td><code>thread::mutex_lock(m)</code> / <code>thread::mutex_unlock(m)</code></td><td><code>scalar → int</code></td><td>Lock (waits) / unlock.</td></tr>
+                    <tr><td><code>thread::mutex_trylock(m)</code></td><td><code>scalar → int</code></td><td>Lock without waiting; 0 on success.</td></tr>
+                    <tr><td><code>thread::mutex_destroy(m)</code></td><td><code>scalar → int</code></td><td>Free the mutex.</td></tr>
+                    <tr><td><code>thread::cond_new()</code></td><td><code>→ scalar</code></td><td>New condition variable.</td></tr>
+                    <tr><td><code>thread::cond_wait(cv, m)</code></td><td><code>scalar, scalar → int</code></td><td>Release <code>m</code>, wait for a signal, take <code>m</code> again.</td></tr>
+                    <tr><td><code>thread::cond_signal(cv)</code> / <code>thread::cond_broadcast(cv)</code></td><td><code>scalar → int</code></td><td>Wake one / every waiter.</td></tr>
+                    <tr><td><code>thread::cond_destroy(cv)</code></td><td><code>scalar → int</code></td><td>Free the condition variable.</td></tr>
+                </tbody>
+            </table>
+
             <h3>Per-thread values (thread::)</h3>
             <table>
                 <thead><tr><th>Function</th><th>Signature</th><th>Description</th></tr></thead>
@@ -320,7 +339,7 @@
                 <tbody>
                     <tr><td><code>core::open(path, mode)</code></td><td><code>str, str → scalar</code></td><td>Open file; mode ∈ {"r","w","a","r+","w+","a+","&lt;","&gt;","&gt;&gt;","+&lt;","+&gt;"}. Returns filehandle, or undef on failure. <code>path</code> may be a <code>\$string</code> reference for in-memory I/O.</td></tr>
                     <tr><td><code>core::close(fh)</code></td><td><code>scalar → int</code></td><td>Close filehandle.</td></tr>
-                    <tr><td><code>core::open_fd(path, mode)</code></td><td><code>str, str → int</code></td><td>open(2) a file and return the raw file descriptor (-1 on failure); mode ∈ {"r","w","a","rw","wx"}.</td></tr>
+                    <tr><td><code>core::open_fd(path, mode[, perm])</code></td><td><code>str, str[, int] → int</code></td><td>open(2) a file and return the raw file descriptor (-1 on failure); mode ∈ {"r","w","a","rw","wx"} ("wx" fails if the path exists or is a symlink). <code>perm</code> is the permission bits of a file the call creates, less the umask: <code>core::open_fd($p, "wx", 0600)</code>. Without it "w"/"a"/"rw" create 0644 and "wx" 0600. An existing file keeps its permissions.</td></tr>
                     <tr><td><code>core::open_str(content, mode)</code></td><td><code>str, str → scalar</code></td><td>In-memory filehandle over a string; mode "r", "w" or "a".</td></tr>
                     <tr><td><code>core::fdopen_read(fd)</code></td><td><code>int → scalar</code></td><td>Open fd for reading.</td></tr>
                     <tr><td><code>core::fdopen_write(fd)</code></td><td><code>int → scalar</code></td><td>Open fd for writing.</td></tr>
@@ -385,7 +404,7 @@
                     <tr><td><code>core::file_ext(path)</code></td><td><code>str → str</code></td><td>Filename extension (without leading ".").</td></tr>
                     <tr><td><code>core::basename(path)</code></td><td><code>str → str</code></td><td>Basename (last path component).</td></tr>
                     <tr><td><code>core::dirname(path)</code></td><td><code>str → str</code></td><td>Directory part of path.</td></tr>
-                    <tr><td><code>core::path_join(@parts)</code></td><td><code>array → str</code></td><td>Join the elements of one array (or array ref) with <code>/</code>.</td></tr>
+                    <tr><td><code>core::path_join(@parts)</code></td><td><code>list → str</code></td><td>Join the parts with <code>/</code>: one array or array ref, or a list of arguments (<code>core::path_join($dir, "sub", $file)</code>).</td></tr>
                     <tr><td><code>core::realpath(path)</code></td><td><code>str → str</code></td><td>Resolve symlinks, return absolute path.</td></tr>
                     <tr><td><code>core::readlink(path)</code></td><td><code>str → str</code></td><td>readlink(2).</td></tr>
                     <tr><td><code>core::symlink(target, link)</code></td><td><code>str, str → int</code></td><td>symlink(2).</td></tr>
@@ -717,6 +736,32 @@
                     <tr><td><code>core::ptr_deref_str(ptr)</code></td><td><code>scalar → str</code></td><td>Read C string through pointer.</td></tr>
                     <tr><td><code>core::ptr_set_int(ptr, v)</code></td><td><code>scalar, int → void</code></td><td>Write int through pointer.</td></tr>
                     <tr><td><code>core::ptr_set_num(ptr, v)</code></td><td><code>scalar, num → void</code></td><td>Write num through pointer.</td></tr>
+                </tbody>
+            </table>
+
+            <h3>Encoding and descriptors</h3>
+            <table>
+                <thead><tr><th>Function</th><th>Signature</th><th>Description</th></tr></thead>
+                <tbody>
+                    <tr><td><code>core::base64_encode(data)</code></td><td><code>str → str</code></td><td>Base64 text of the bytes.</td></tr>
+                    <tr><td><code>core::base64_decode(text)</code></td><td><code>str → str</code></td><td>The bytes back.</td></tr>
+                    <tr><td><code>core::dup2(oldfd, newfd)</code></td><td><code>int, int → int</code></td><td>dup2(2).</td></tr>
+                    <tr><td><code>core::oct(s)</code></td><td><code>str → int</code></td><td>Number from octal text; <code>0x</code> / <code>0b</code> / <code>0o</code> prefixes are honoured.</td></tr>
+                </tbody>
+            </table>
+
+            <h3>Memory: cycle collector and request arena</h3>
+            <table>
+                <thead><tr><th>Function</th><th>Signature</th><th>Description</th></tr></thead>
+                <tbody>
+                    <tr><td><code>core::gc_collect()</code></td><td><code>→ void</code></td><td>Run the cycle collector now.</td></tr>
+                    <tr><td><code>core::gc_enable()</code> / <code>core::gc_disable()</code></td><td><code>→ void</code></td><td>Turn automatic cycle collection on / off.</td></tr>
+                    <tr><td><code>core::gc_threshold(n)</code></td><td><code>int → void</code></td><td>Candidate count that triggers a collection (default 10000; adapts upward while collections free nothing).</td></tr>
+                    <tr><td><code>core::gc_collections()</code> / <code>core::gc_freed()</code></td><td><code>→ int</code></td><td>Collections run / values freed so far.</td></tr>
+                    <tr><td><code>core::arena_begin()</code></td><td><code>→ void</code></td><td>Start a request arena: values allocated until <code>arena_end</code> are bump-allocated. Single-threaded scopes only.</td></tr>
+                    <tr><td><code>core::arena_end()</code></td><td><code>→ void</code></td><td>Reclaim the arena in one step. Objects allocated in it run <code>DESTROY</code>, and references its containers hold to values from outside are given back. Do not read an arena value afterwards.</td></tr>
+                    <tr><td><code>core::arena_active()</code></td><td><code>→ int</code></td><td>1 while an arena is open.</td></tr>
+                    <tr><td><code>core::exception_trace()</code></td><td><code>→ str</code></td><td>The Strada call stack captured at the most recent <code>throw</code> in this thread.</td></tr>
                 </tbody>
             </table>
 

@@ -115,6 +115,8 @@
 
             <p>A list also fills scalar parameters: with <code>func pair($a, $b)</code>, <code>pair(@two)</code> gives <code>$a</code> and <code>$b</code> the two elements. A list that does not fit is an error (<code>Too many arguments for subroutine 'pair'</code>, <code>Too few arguments ...</code>), reported when compiling if every argument is a single value.</p>
 
+            <p>A builtin called with more arguments than it takes is a compile error, compiled and under <code>strada-interp</code>: <code>uc($s, 1)</code> is <code>too many arguments to 'uc': expected at most 1, got 2</code>. Builtins that take a list (<code>print</code>, <code>push</code>, <code>join</code>, <code>sprintf</code>, ...) accept any number.</p>
+
             <pre><code><span class="keyword">func</span> <span class="func">sum_array</span>(<span class="type">array</span> <span class="sigil">@numbers</span>) <span class="type">int</span> {
     <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$total</span> = <span class="number">0</span>;
     <span class="keyword">foreach</span> <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$n</span> (<span class="sigil">@numbers</span>) {

@@ -263,6 +263,15 @@ my int $val = flexible();    # 42</code></pre>
 <span class="keyword">my</span> <span class="type">num</span> <span class="sigil">$sin</span> = <span class="func">math::sin</span>(<span class="sigil">$pi</span>);     <span class="comment"># ~0</span>
 <span class="keyword">my</span> <span class="type">num</span> <span class="sigil">$floor</span> = <span class="func">math::floor</span>(<span class="number">3.7</span>); <span class="comment"># 3</span></code></pre>
 
+            <h3>Integers and Floating Point Together</h3>
+
+            <ul>
+                <li>Integer arithmetic that overflows 64 bits promotes, as in Perl: signed to unsigned to floating point. An <code>int</code>-declared variable holds 64 bits: arithmetic on <code>int</code>-typed operands wraps, and a floating-point value stored in an <code>int</code> saturates.</li>
+                <li><code>/</code> and <code>**</code> give an integer when the result is exact and too large for a double to hold exactly; otherwise a floating-point number. <code>num(EXPR)</code> forces floating point and <code>int(EXPR)</code> truncates.</li>
+                <li>Comparisons are exact for integers of any size: <code>9007199254740993 == 9007199254740992</code> is false.</li>
+                <li>A floating-point number prints with 15 significant digits: <code>2 ** 53</code> prints <code>9.00719925474099e+15</code>, the integer <code>9007199254740992</code> prints in full.</li>
+            </ul>
+
             <h2>Strings (str)</h2>
 
             <pre><code><span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$s1</span> = <span class="string">"Hello"</span>;

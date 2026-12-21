@@ -281,6 +281,31 @@
 <span class="sigil">$x</span> /= <span class="number">4</span>;    <span class="comment"># Divide and assign</span>
 <span class="sigil">$x</span> .= <span class="string">"!"</span>;  <span class="comment"># Concatenate and assign</span></code></pre>
 
+            <h3>How an Expression Is Evaluated</h3>
+
+            <p>These rules follow Perl and are the same compiled and under <code>strada-interp</code>.</p>
+
+            <ul>
+                <li><strong>Operands run left to right.</strong> <code>f() + g()</code>, <code>(a(), b(), c())</code>, <code>[a(), b()]</code>, <code>{k =&gt; a(), j =&gt; b()}</code> and builtin arguments call in the order written.</li>
+                <li><strong>A variable or element operand is read when its operator runs</strong>, after the other operands of that operator, so it sees what a later operand assigned. The same holds for <code>$a[0] . f()</code>, <code>g($x, f())</code> and a method call's receiver. Computed operands such as <code>$x + 0</code> are taken where they are written, and subscripts run where they are written.</li>
+                <li><strong>Compound assignment reads its target after the right side</strong>: <code>$x += f()</code> adds to what <code>f</code> left in <code>$x</code>. If <code>f</code> removed the element being updated, or shifted or refilled its container, the update is dropped.</li>
+                <li><strong>Element assignment</strong> <code>$a[SUB] = VALUE</code> evaluates the value, then the container, then the subscript.</li>
+                <li><strong><code>@a = LIST</code> and <code>%h = LIST</code> refill the variable's own container</strong>, so a reference taken earlier sees the new contents. Write <code>[@row]</code> to keep a snapshot.</li>
+                <li><strong><code>my %h = $ref</code> copies</strong> the hash the reference points to. Write <code>$ref-&gt;{"k"} = ...</code> to change the caller's hash.</li>
+                <li><strong><code>\$a[0]</code> and <code>\$h{"k"}</code> alias the element</strong>: later assignments to the element are visible through the reference, and the reference stays with its element across <code>shift</code> and <code>splice</code>.</li>
+            </ul>
+
+            <pre><code>my int $x = 1;
+func bump() int { $x = 10; return 5; }
+
+say($x + bump());        # 15: $x is read after bump() ran
+say(($x + 0) + bump());  # a computed operand is taken where written
+
+my array @row = (1, 2);
+my scalar $r = \@row;
+@row = (9);
+say(scalar(@{$r}));      # 1: the same array, refilled</code></pre>
+
             <h3>Ternary and Other Operators</h3>
 
             <pre><code><span class="comment"># Ternary conditional</span>
