@@ -156,7 +156,7 @@
 
             <h2>Object Destruction (DESTROY)</h2>
 
-            <p>When an object's refcount reaches zero, Strada automatically calls its <code>DESTROY</code> method if one exists. (In the bytecode VM, which uses a tracing collector, <code>DESTROY</code> runs when the collector reclaims the object rather than at the moment the last reference goes away.)</p>
+            <p>When an object's refcount reaches zero, Strada automatically calls its <code>DESTROY</code> method if one exists. (In the bytecode VM a program run from a file does the same, except that inside one statement the VM waits for the end of the statement. In the REPL, with <code>-e</code>, in eval sessions, once a program starts a thread or task, and for objects in a reference cycle, <code>DESTROY</code> runs when the VM's collector reclaims the object; see <a href="interpreter.html">Interpreter</a>.)</p>
 
             <pre><code><span class="keyword">package</span> <span class="type">Connection</span>;
 
@@ -411,8 +411,8 @@
                 <ul>
                     <li>Enabled by default; build with <code>./configure --without-arena</code> to compile it out. The arena is dormant until <code>core::arena_begin()</code> is called, so it is safe to ship enabled.</li>
                     <li><strong>Don't use arena values after <code>arena_end()</code>.</strong> A variable that still holds one (e.g. <code>my $t = build(); &hellip; arena_end();</code>) is safe to let go out of scope &mdash; the values are neutralized, not freed &mdash; but it reads as <code>undef</code> afterwards, and an arena value stored into a longer-lived structure is lost the same way.</li>
-                    <li>An arena container that references a <em>persistent</em> (pre-arena) value leaks one reference on that value; keep arena data self-contained.</li>
-                    <li><code>DESTROY</code> is not run for objects reclaimed by the arena.</li>
+                    <li>An arena container that references a <em>persistent</em> (pre-arena) value gives that reference back at <code>arena_end()</code>.</li>
+                    <li>Objects allocated in the arena run <code>DESTROY</code> at <code>arena_end()</code>.</li>
                     <li>Single-threaded scope only (perfect for a preforking worker, which is single-threaded per process).</li>
                     <li>Compiled programs only: the bytecode VM has no arena (and no <code>core::memprof_*</code>).</li>
                 </ul>

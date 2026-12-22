@@ -377,6 +377,7 @@
                 </thead>
                 <tbody>
                     <tr><td><code>int($val)</code></td><td>Convert to integer</td></tr>
+                    <tr><td><code>num($val)</code></td><td>The value as a floating-point number (<code>num($a) / $b</code> forces floating-point division)</td></tr>
                     <tr><td><code>defined($val)</code></td><td>Check if value is defined</td></tr>
                     <tr><td><code>ref($val)</code></td><td>Return reference type or empty string</td></tr>
                     <tr><td><code>typeof($val)</code></td><td>Return type as string</td></tr>
@@ -512,13 +513,13 @@
                     <tr><td><code>core::exit($code)</code></td><td>Exit with status code</td></tr>
                     <tr><td><code>core::fork()</code></td><td>Fork process</td></tr>
                     <tr><td><code>core::exec($cmd)</code></td><td>Replace the process with <code>/bin/sh -c $cmd</code></td></tr>
-                    <tr><td><code>core::system_argv($prog, \@argv)</code></td><td>Run a program with an argv array (no shell); returns its exit code</td></tr>
+                    <tr><td><code>core::system_argv($prog, \@argv)</code></td><td>Run a program with an argv array (no shell); returns its exit code. A program or argument with a NUL byte is refused (-1), as is such a command given to <code>system</code>, <code>exec</code> or <code>qx</code></td></tr>
                     <tr><td><code>core::system($cmd)</code></td><td>Run shell command</td></tr>
                     <tr><td><code>core::wait()</code></td><td>Wait for any child; returns its pid (-1 if none)</td></tr>
-                    <tr><td><code>core::waitpid($pid, $flags)</code></td><td>Wait for a specific child; returns its exit status (0 under WNOHANG while it is still running)</td></tr>
+                    <tr><td><code>core::waitpid($pid, $flags)</code></td><td>Wait for a specific child; returns its exit status (under WNOHANG, <code>undef</code> while it is still running: 0 as a number, and <code>defined()</code> tells it from the status 0 of a clean exit)</td></tr>
                     <tr><td><code>core::getpid()</code></td><td>Get process ID</td></tr>
                     <tr><td><code>core::getppid()</code></td><td>Get parent process ID</td></tr>
-                    <tr><td><code>core::kill($pid, $sig)</code></td><td>Send signal to process</td></tr>
+                    <tr><td><code>core::kill($pid, $sig)</code></td><td>Send signal to process; <code>$pid</code> must be a whole number (negative: a process group), anything else is refused (-1)</td></tr>
                 </tbody>
             </table>
 

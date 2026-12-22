@@ -353,6 +353,7 @@ Strada::Interpreter::<span class="func">reset</span>();</code></pre>
                 <strong>Remaining differences from the compiled backend</strong>
                 <ul style="margin: 0.5rem 0 0 1rem;">
                     <li><code>DESTROY</code>: a program run from a file runs it when the object's last reference goes, as compiled code does, except that inside one statement the VM waits for the end of the statement. In the REPL, with <code>-e</code>, in eval sessions and once a program starts a thread or task, and for objects in a reference cycle, it runs when the garbage collector reclaims the object</li>
+                    <li>A builtin called with too many arguments is a compile error for a program file and for <code>-e</code> code, as in the compiler; the REPL and eval sessions do not make this check</li>
                     <li>Raw pointers into variables (<code>core::int_ptr</code> and friends) are compiled-only</li>
                     <li>Functions declared in an <code>extern "C" { ... }</code> block cannot be called in the VM; a call raises a catchable error (<code>extern "C" function NAME() is not available in the bytecode VM (compiled backend only)</code>)</li>
                     <li>Execution is slower than compiled native code</li>

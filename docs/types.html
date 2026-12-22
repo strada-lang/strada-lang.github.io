@@ -266,10 +266,11 @@ my int $val = flexible();    # 42</code></pre>
             <h3>Integers and Floating Point Together</h3>
 
             <ul>
-                <li>Integer arithmetic that overflows 64 bits promotes, as in Perl: signed to unsigned to floating point. An <code>int</code>-declared variable holds 64 bits: arithmetic on <code>int</code>-typed operands wraps, and a floating-point value stored in an <code>int</code> saturates.</li>
+                <li>Integer arithmetic that overflows 64 bits promotes, as in Perl: signed to unsigned to floating point. An <code>int</code>-declared variable holds 64 bits: arithmetic on <code>int</code>-typed operands wraps, an unsigned value stored in an <code>int</code> keeps its bits, and a floating-point value stored in an <code>int</code> saturates (NaN is 0).</li>
                 <li><code>/</code> and <code>**</code> give an integer when the result is exact and too large for a double to hold exactly; otherwise a floating-point number. <code>num(EXPR)</code> forces floating point and <code>int(EXPR)</code> truncates.</li>
-                <li>Comparisons are exact for integers of any size: <code>9007199254740993 == 9007199254740992</code> is false.</li>
+                <li>Comparisons are exact for integers of any size: <code>9007199254740993 == 9007199254740992</code> is false. An integer against a floating-point number compares as two floating-point numbers.</li>
                 <li>A floating-point number prints with 15 significant digits: <code>2 ** 53</code> prints <code>9.00719925474099e+15</code>, the integer <code>9007199254740992</code> prints in full.</li>
+                <li>A range may end at the largest integer; <code>foreach my $i (A .. B)</code> stops there.</li>
             </ul>
 
             <h2>Strings (str)</h2>
@@ -482,6 +483,10 @@ my int $val = flexible();    # 42</code></pre>
             <pre><code><span class="comment"># String to int</span>
 <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$n</span> = <span class="func">int</span>(<span class="string">"42"</span>);
 
+<span class="comment"># To floating point</span>
+<span class="keyword">my</span> <span class="type">num</span> <span class="sigil">$f</span> = <span class="func">num</span>(<span class="string">"2.5"</span>);
+<span class="keyword">my</span> <span class="type">num</span> <span class="sigil">$q</span> = <span class="func">num</span>(<span class="sigil">$a</span>) / <span class="sigil">$b</span>;   <span class="comment"># force floating-point division</span>
+
 <span class="comment"># Int to string (automatic via concatenation)</span>
 <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$s</span> = <span class="string">""</span> . <span class="number">42</span>;
 
@@ -548,7 +553,7 @@ compilation failed: 4 semantic errors</code></pre>
                 </tbody>
             </table>
 
-            <p>The cast you will write most often is for division. <code>/</code> always gives a <code>num</code>, so integer division is spelled out; <code>int(...)</code> truncates toward zero, exactly as the implicit conversion did. <code>%</code> is integer modulo and needs no cast.</p>
+            <p>The cast you will write most often is for division. <code>/</code> gives a <code>num</code> unless the quotient of two integers is exact and large (as in Perl, <code>18014398509481986 / 2</code> stays an integer), so integer division is spelled out; <code>int(...)</code> truncates toward zero, exactly as the implicit conversion did. <code>num(...)</code> asks for a floating-point value: <code>num($a) / $b</code>. Likewise <code>**</code> of two integers is an exact integer when it fits (<code>15 ** 16</code>). <code>%</code> is integer modulo and needs no cast.</p>
 
 <pre><code>my int $days = int($diff / 86400);     # cast the division
 my int $rest = $diff % 86400;          # % is already an int

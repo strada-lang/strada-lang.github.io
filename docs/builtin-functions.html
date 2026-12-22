@@ -147,7 +147,7 @@
                     <tr><td><code>async::cancel(future)</code></td><td><code>scalar → undef</code></td><td>Request cancellation (cooperative: the task sees it through <code>async::cancelled()</code> / <code>async::sleep</code>).</td></tr>
                     <tr><td><code>async::is_cancelled(future)</code></td><td><code>scalar → int</code></td><td>1 if cancellation has been requested.</td></tr>
                     <tr><td><code>async::is_done(future)</code></td><td><code>scalar → int</code></td><td>1 if future has completed (success or failure).</td></tr>
-                    <tr><td><code>async::pool_init(n)</code></td><td><code>int → void</code></td><td>Initialize the thread pool with n workers.</td></tr>
+                    <tr><td><code>async::pool_init(n)</code></td><td><code>int → void</code></td><td>Initialize the thread pool with n workers. n is capped at 256.</td></tr>
                     <tr><td><code>async::pool_shutdown()</code></td><td><code>→ void</code></td><td>Drain pending work and shut down the pool.</td></tr>
                     <tr><td><code>async::spawn(fn)</code></td><td><code>scalar → scalar</code></td><td>Run a closure as a pool future (function form of <code>async func</code>).</td></tr>
                     <tr><td><code>async::sleep(ms)</code></td><td><code>int → int</code></td><td>Cancellation-aware sleep: 1 = slept fully, 0 = woken early by <code>async::cancel</code> on this task.</td></tr>
@@ -160,7 +160,7 @@
             <table>
                 <thead><tr><th>Function</th><th>Signature</th><th>Description</th></tr></thead>
                 <tbody>
-                    <tr><td><code>async::channel(capacity)</code></td><td><code>int → scalar</code></td><td>Create a buffered channel. capacity 0 = unbuffered.</td></tr>
+                    <tr><td><code>async::channel(capacity)</code></td><td><code>int → scalar</code></td><td>Create a buffered channel. capacity 0 = unbuffered. The capacity is a 64-bit count (clamped, not cut to 32 bits).</td></tr>
                     <tr><td><code>async::send(ch, value)</code></td><td><code>scalar, any → int</code></td><td>Send value; blocks if channel is full. Returns 1 on success.</td></tr>
                     <tr><td><code>async::recv(ch)</code></td><td><code>scalar → any</code></td><td>Receive a value; blocks if channel is empty. Returns undef on close.</td></tr>
                     <tr><td><code>async::try_send(ch, value)</code></td><td><code>scalar, any → int</code></td><td>Non-blocking send; returns 0 if would block.</td></tr>
@@ -168,7 +168,7 @@
                     <tr><td><code>async::close(ch)</code></td><td><code>scalar → void</code></td><td>Close channel; subsequent recv returns undef.</td></tr>
                     <tr><td><code>async::is_closed(ch)</code></td><td><code>scalar → int</code></td><td>1 if closed.</td></tr>
                     <tr><td><code>async::len(ch)</code></td><td><code>scalar → int</code></td><td>Number of items currently in the channel.</td></tr>
-                    <tr><td><code>async::select(\@chs, timeout_ms?)</code></td><td><code>array, int → array</code></td><td>Block until any channel has a value; atomically dequeues. Returns <code>[index, value]</code>; index −1 = timeout, −2 = all closed and drained.</td></tr>
+                    <tr><td><code>async::select(\@chs, timeout_ms?)</code></td><td><code>array, int → array</code></td><td>Block until any channel has a value; atomically dequeues. Returns <code>[index, value]</code>; index −1 = timeout, −2 = all closed and drained. A negative timeout does not wait.</td></tr>
                 </tbody>
             </table>
 
@@ -207,7 +207,7 @@
             <table>
                 <thead><tr><th>Function</th><th>Signature</th><th>Description</th></tr></thead>
                 <tbody>
-                    <tr><td><code>thread::tls_set(name, val)</code></td><td><code>str, any → void</code></td><td>Set a per-thread named value (isolated between threads; freed at thread exit).</td></tr>
+                    <tr><td><code>thread::tls_set(name, val)</code></td><td><code>str, any → void</code></td><td>Set a per-thread named value (isolated between threads; freed at thread exit). The name is binary-safe (a NUL byte is part of it).</td></tr>
                     <tr><td><code>thread::tls_get(name)</code></td><td><code>str → any</code></td><td>Get this thread's value (undef if unset).</td></tr>
                     <tr><td><code>thread::tls_exists(name)</code></td><td><code>str → int</code></td><td>1 if set in this thread.</td></tr>
                     <tr><td><code>thread::tls_delete(name)</code></td><td><code>str → int</code></td><td>Delete; returns 1 if it existed.</td></tr>
@@ -238,8 +238,8 @@
                     <tr><td><code>c::free(ptr)</code></td><td><code>scalar → void</code></td><td>free() the pointer.</td></tr>
                     <tr><td><code>c::null()</code></td><td><code>→ scalar</code></td><td>NULL pointer literal.</td></tr>
                     <tr><td><code>c::is_null(ptr)</code></td><td><code>scalar → int</code></td><td>1 if ptr is NULL.</td></tr>
-                    <tr><td><code>c::memcpy(dst, src, n)</code></td><td><code>scalar, scalar, int → void</code></td><td>Copy n bytes.</td></tr>
-                    <tr><td><code>c::memset(ptr, byte, n)</code></td><td><code>scalar, int, int → void</code></td><td>Fill n bytes with byte value.</td></tr>
+                    <tr><td><code>c::memcpy(dst, src, n)</code></td><td><code>scalar, scalar, int → void</code></td><td>Copy n bytes. A negative n copies nothing.</td></tr>
+                    <tr><td><code>c::memset(ptr, byte, n)</code></td><td><code>scalar, int, int → void</code></td><td>Fill n bytes with byte value. A negative n writes nothing.</td></tr>
                     <tr><td><code>c::ptr_add(ptr, offset)</code></td><td><code>scalar, int → scalar</code></td><td>Pointer arithmetic: ptr + offset bytes.</td></tr>
                     <tr><td><code>c::ptr_to_str(ptr)</code></td><td><code>scalar → str</code></td><td>Treat ptr as NUL-terminated C string; copy into a Strada str.</td></tr>
                     <tr><td><code>c::ptr_to_str_n(ptr, n)</code></td><td><code>scalar, int → str</code></td><td>Copy n bytes starting at ptr.</td></tr>
@@ -276,10 +276,10 @@
                     <tr><td><code>core::fork()</code></td><td><code>→ int</code></td><td>fork(2); returns child pid in parent, 0 in child, -1 on error.</td></tr>
                     <tr><td><code>core::exec(cmd)</code></td><td><code>str → int</code></td><td>Replaces the current process with <code>/bin/sh -c cmd</code>; returns -1 only if the exec fails.</td></tr>
                     <tr><td><code>core::system(cmd)</code></td><td><code>str → int</code></td><td>Shell-out via /bin/sh -c; returns the raw wait status (exit code is <code>core::exit_status($st)</code> or <code>$st &gt;&gt; 8</code>).</td></tr>
-                    <tr><td><code>core::system_argv(prog, \@argv)</code></td><td><code>str, array → int</code></td><td>Run <code>prog</code> with an argv array (no shell; <code>argv[0]</code> is the program name). Returns the exit code directly.</td></tr>
+                    <tr><td><code>core::system_argv(prog, \@argv)</code></td><td><code>str, array → int</code></td><td>Run <code>prog</code> with an argv array (no shell; <code>argv[0]</code> is the program name). Returns the exit code directly. A program or argument that holds a NUL byte is refused (-1, EINVAL), as is such a command, name or value given to <code>system</code>, <code>exec</code>, <code>qx</code>, <code>popen</code>, <code>setenv</code>, <code>getenv</code>, <code>glob</code>, <code>mkstemp</code>, <code>dl_open</code> and <code>gethostbyname</code>.</td></tr>
                     <tr><td><code>core::wait()</code></td><td><code>→ int</code></td><td>wait(2): blocks until any child exits; returns its pid, or -1 when there are no children.</td></tr>
-                    <tr><td><code>core::waitpid(pid, flags)</code></td><td><code>int, int → int</code></td><td>waitpid(2), but returns the child's raw exit <strong>status</strong> (exit code is <code>($st &gt;&gt; 8) &amp; 255</code>), not its pid. With <code>flags</code> = 1 (WNOHANG) returns 0 while the child is still running; -1 on error. Use <code>core::wait()</code> to learn which child exited.</td></tr>
-                    <tr><td><code>core::kill(pid, sig)</code></td><td><code>int, int → int</code></td><td>kill(2): send signal number <code>sig</code> to <code>pid</code>; 0 on success.</td></tr>
+                    <tr><td><code>core::waitpid(pid, flags)</code></td><td><code>int, int → int</code></td><td>waitpid(2), but returns the child's raw exit <strong>status</strong> (exit code is <code>($st &gt;&gt; 8) &amp; 255</code>), not its pid. With <code>flags</code> = 1 (WNOHANG) the result is <strong>undef</strong> while the child is still running (0 in a number): <code>defined()</code> tells it from the status 0 of a clean exit. -1 on error. Use <code>core::wait()</code> to learn which child exited. A pid that is not a whole number is refused (-1, EINVAL).</td></tr>
+                    <tr><td><code>core::kill(pid, sig)</code></td><td><code>int, int → int</code></td><td>kill(2): send signal number <code>sig</code> to <code>pid</code>; 0 on success. <code>pid</code> must be a whole number (negative: a process group); anything else is refused (-1, EINVAL).</td></tr>
                     <tr><td><code>core::killpg(pgid, sig)</code></td><td><code>int, int → int</code></td><td>killpg(2).</td></tr>
                     <tr><td><code>core::exit(code)</code></td><td><code>int → void</code></td><td>Run END blocks then exit(code).</td></tr>
                     <tr><td><code>core::_exit(code)</code></td><td><code>int → void</code></td><td>_exit(2); skips END blocks.</td></tr>
@@ -303,7 +303,7 @@
                     <tr><td><code>core::getcwd()</code></td><td><code>→ str</code></td><td>getcwd(3).</td></tr>
                     <tr><td><code>core::times()</code></td><td><code>→ hash</code></td><td>CPU times: keys <code>utime</code>, <code>stime</code>, <code>cutime</code>, <code>cstime</code>, <code>ticks</code>.</td></tr>
                     <tr><td><code>core::getrlimit(resource)</code></td><td><code>int → hash</code></td><td>getrlimit; returns hash with <code>cur</code> (soft) and <code>max</code> (hard).</td></tr>
-                    <tr><td><code>core::setrlimit(resource, %limit)</code></td><td><code>int, hash → int</code></td><td>setrlimit; <code>%limit</code> has keys <code>cur</code> and <code>max</code>.</td></tr>
+                    <tr><td><code>core::setrlimit(resource, %limit)</code></td><td><code>int, hash → int</code></td><td>setrlimit; <code>%limit</code> has keys <code>cur</code> and <code>max</code>. A key that is missing or undef keeps that limit; -1 means no limit; a value that is not a whole number is refused (-1).</td></tr>
                     <tr><td><code>core::getrusage(who)</code></td><td><code>int → hash</code></td><td>getrusage; keys <code>utime_sec</code>, <code>utime_usec</code>, <code>stime_sec</code>, <code>stime_usec</code>, <code>maxrss</code>, <code>minflt</code>, <code>majflt</code>, <code>nvcsw</code>, <code>nivcsw</code>.</td></tr>
                 </tbody>
             </table>
@@ -314,17 +314,17 @@
                 <tbody>
                     <tr><td><code>core::getuid()</code></td><td><code>→ int</code></td><td>Real user id.</td></tr>
                     <tr><td><code>core::geteuid()</code></td><td><code>→ int</code></td><td>Effective user id.</td></tr>
-                    <tr><td><code>core::setuid(uid)</code></td><td><code>int → int</code></td><td>setuid(2).</td></tr>
+                    <tr><td><code>core::setuid(uid)</code></td><td><code>int → int</code></td><td>setuid(2). An id must be a whole number: a name, <code>""</code>, undef, a fraction or a value that does not fit is refused (-1, errno EINVAL) without calling the system. The same holds for every uid/gid argument below and for <code>chown</code>.</td></tr>
                     <tr><td><code>core::seteuid(uid)</code></td><td><code>int → int</code></td><td>seteuid(2).</td></tr>
-                    <tr><td><code>core::setreuid(real, eff)</code></td><td><code>int, int → int</code></td><td>setreuid(2).</td></tr>
+                    <tr><td><code>core::setreuid(real, eff)</code></td><td><code>int, int → int</code></td><td>setreuid(2). -1 leaves an id unchanged.</td></tr>
                     <tr><td><code>core::getgid()</code></td><td><code>→ int</code></td><td>Real group id.</td></tr>
                     <tr><td><code>core::getegid()</code></td><td><code>→ int</code></td><td>Effective group id.</td></tr>
                     <tr><td><code>core::setgid(gid)</code></td><td><code>int → int</code></td><td>setgid(2).</td></tr>
                     <tr><td><code>core::setegid(gid)</code></td><td><code>int → int</code></td><td>setegid(2).</td></tr>
-                    <tr><td><code>core::setregid(real, eff)</code></td><td><code>int, int → int</code></td><td>setregid(2).</td></tr>
+                    <tr><td><code>core::setregid(real, eff)</code></td><td><code>int, int → int</code></td><td>setregid(2). -1 leaves an id unchanged.</td></tr>
                     <tr><td><code>core::getgroups()</code></td><td><code>→ array</code></td><td>Supplementary groups.</td></tr>
                     <tr><td><code>core::initgroups(user, gid)</code></td><td><code>str, int → int</code></td><td>initgroups(3): set the supplementary groups of <code>user</code> (call before <code>setgid</code>/<code>setuid</code> when dropping root). 0 / -1.</td></tr>
-                    <tr><td><code>core::setgroups(\@gids)</code></td><td><code>array → int</code></td><td>setgroups(2). <code>core::setgroups([])</code> clears the supplementary groups. 0 / -1.</td></tr>
+                    <tr><td><code>core::setgroups(\@gids)</code></td><td><code>array → int</code></td><td>setgroups(2). <code>core::setgroups([])</code> clears the supplementary groups; an argument that is not an array, or an element that is not a group id, is refused (-1, EINVAL). 0 / -1.</td></tr>
                     <tr><td><code>core::getpwuid(uid)</code></td><td><code>int → hash</code></td><td>Password entry by uid: <code>name</code>, <code>passwd</code>, <code>uid</code>, <code>gid</code>, <code>gecos</code>, <code>dir</code>, <code>shell</code>.</td></tr>
                     <tr><td><code>core::getpwnam(name)</code></td><td><code>str → hash</code></td><td>Password entry by name (same keys).</td></tr>
                     <tr><td><code>core::getgrgid(gid)</code></td><td><code>int → hash</code></td><td>Group entry by gid: <code>name</code>, <code>passwd</code>, <code>gid</code>, <code>members</code>.</td></tr>
@@ -343,9 +343,9 @@
                     <tr><td><code>core::open_str(content, mode)</code></td><td><code>str, str → scalar</code></td><td>In-memory filehandle over a string; mode "r", "w" or "a".</td></tr>
                     <tr><td><code>core::fdopen_read(fd)</code></td><td><code>int → scalar</code></td><td>Open fd for reading.</td></tr>
                     <tr><td><code>core::fdopen_write(fd)</code></td><td><code>int → scalar</code></td><td>Open fd for writing.</td></tr>
-                    <tr><td><code>core::close_fd(fd)</code></td><td><code>int → int</code></td><td>close(2).</td></tr>
+                    <tr><td><code>core::close_fd(fd)</code></td><td><code>int → int</code></td><td>close(2). Every <code>fd</code> argument (<code>close_fd</code>, <code>read_fd</code>, <code>write_fd</code>, <code>dup</code>, <code>dup2</code>, <code>fsync</code>, <code>isatty</code>, ...) must be a whole number or a handle: undef, "" or a name is -1 (EBADF), never descriptor 0.</td></tr>
                     <tr><td><code>core::readline(fh [, max])</code></td><td><code>scalar, int → str</code></td><td>Read one line, newline stripped (undef at EOF). With <code>max</code> &gt; 0, returns at most <code>max</code> bytes; the rest of a longer line is returned by the next call (a truncated line has <code>byte_length == max</code>).</td></tr>
-                    <tr><td><code>core::read_fd(fd, n)</code></td><td><code>int, int → str</code></td><td>read(2) up to n bytes.</td></tr>
+                    <tr><td><code>core::read_fd(fd, n)</code></td><td><code>int, int → str</code></td><td>read(2) up to n bytes. One call returns at most what a single read gives; a size the machine cannot allocate falls back to a 1 MiB read.</td></tr>
                     <tr><td><code>core::read_all_fd(fd)</code></td><td><code>int → str</code></td><td>Read until EOF.</td></tr>
                     <tr><td><code>core::read_byte(fd)</code></td><td><code>int → int</code></td><td>Read one byte from a file descriptor (-1 on EOF).</td></tr>
                     <tr><td><code>core::write_fd(fd, data)</code></td><td><code>int, str → int</code></td><td>write(2).</td></tr>
@@ -367,10 +367,10 @@
                     <tr><td><code>core::fgets(fh, max)</code></td><td><code>scalar, int → str</code></td><td>Read up to max-1 bytes or through a newline (newline kept).</td></tr>
                     <tr><td><code>core::fputs(s, fh)</code></td><td><code>str, scalar → int</code></td><td>Write string to fh.</td></tr>
                     <tr><td><code>core::dup(fd)</code></td><td><code>int → int</code></td><td>dup(2).</td></tr>
-                    <tr><td><code>core::pipe()</code></td><td><code>→ array</code></td><td>Returns [read_fd, write_fd].</td></tr>
+                    <tr><td><code>core::pipe()</code></td><td><code>→ array</code></td><td>Returns [read_fd, write_fd]. Both descriptors are close-on-exec, like every descriptor the runtime opens above 2: a program started by <code>system</code>/<code>qx</code>/<code>exec</code>/<code>popen</code> does not inherit them. <code>dup2</code> onto 0-2 is unaffected; to pass a descriptor on purpose clear the flag with <code>core::fcntl($fd, 2, 0)</code>.</td></tr>
                     <tr><td><code>core::socketpair()</code></td><td><code>→ array</code></td><td>Connected Unix stream sockets as [fd0, fd1]; both ends read and write (<code>core::read_fd</code> / <code>core::write_fd</code>). undef on error.</td></tr>
                     <tr><td><code>core::popen(cmd, mode)</code></td><td><code>str, str → scalar</code></td><td>popen(3); returns a filehandle.</td></tr>
-                    <tr><td><code>core::pclose(fh)</code></td><td><code>scalar → int</code></td><td>pclose(3).</td></tr>
+                    <tr><td><code>core::pclose(fh)</code></td><td><code>scalar → int</code></td><td>pclose(3): the command's exit status, 128 + N when signal N ended it, -1 on error.</td></tr>
                     <tr><td><code>core::tmpfile()</code></td><td><code>→ scalar</code></td><td>tmpfile(3) — auto-deleted filehandle.</td></tr>
                     <tr><td><code>core::mkstemp(template)</code></td><td><code>str → array</code></td><td>mkstemp(3); returns [fd, actual_path].</td></tr>
                     <tr><td><code>core::mkdtemp(template)</code></td><td><code>str → str</code></td><td>mkdtemp(3); returns path.</td></tr>
@@ -402,7 +402,7 @@
                     <tr><td><code>core::file_size(path)</code></td><td><code>str → int</code></td><td>Bytes; 0 if the file does not exist.</td></tr>
                     <tr><td><code>core::file_mtime(path)</code></td><td><code>str → int</code></td><td>Modification time (epoch seconds); -1 on error.</td></tr>
                     <tr><td><code>core::file_ext(path)</code></td><td><code>str → str</code></td><td>Filename extension (without leading ".").</td></tr>
-                    <tr><td><code>core::basename(path)</code></td><td><code>str → str</code></td><td>Basename (last path component).</td></tr>
+                    <tr><td><code>core::basename(path)</code></td><td><code>str → str</code></td><td>Basename (last path component). A path with a NUL byte is split on its whole length (<code>dirname</code> too).</td></tr>
                     <tr><td><code>core::dirname(path)</code></td><td><code>str → str</code></td><td>Directory part of path.</td></tr>
                     <tr><td><code>core::path_join(@parts)</code></td><td><code>list → str</code></td><td>Join the parts with <code>/</code>: one array or array ref, or a list of arguments (<code>core::path_join($dir, "sub", $file)</code>).</td></tr>
                     <tr><td><code>core::realpath(path)</code></td><td><code>str → str</code></td><td>Resolve symlinks, return absolute path.</td></tr>
@@ -416,7 +416,7 @@
                     <tr><td><code>core::mkfifo(path, mode)</code></td><td><code>str, int → int</code></td><td>mkfifo(3): create a named pipe. 0 / -1.</td></tr>
                     <tr><td><code>core::chmod(path, mode)</code></td><td><code>str, int → int</code></td><td>chmod(2).</td></tr>
                     <tr><td><code>core::fchmod(fd, mode)</code></td><td><code>int, int → int</code></td><td>fchmod(2).</td></tr>
-                    <tr><td><code>core::chown(path, uid, gid)</code></td><td><code>str, int, int → int</code></td><td>chown(2).</td></tr>
+                    <tr><td><code>core::chown(path, uid, gid)</code></td><td><code>str, int, int → int</code></td><td>chown(2). -1 leaves an id unchanged; any other value that is not an id is refused (-1, EINVAL).</td></tr>
                     <tr><td><code>core::fchown(fd, uid, gid)</code></td><td><code>int, int, int → int</code></td><td>fchown(2).</td></tr>
                     <tr><td><code>core::lchown(path, uid, gid)</code></td><td><code>str, int, int → int</code></td><td>lchown(2).</td></tr>
                     <tr><td><code>core::access(path, mode)</code></td><td><code>str, int → int</code></td><td>access(2).</td></tr>
@@ -466,8 +466,8 @@
             <table>
                 <thead><tr><th>Function</th><th>Signature</th><th>Description</th></tr></thead>
                 <tbody>
-                    <tr><td><code>core::socket_client(host, port)</code></td><td><code>str, int → scalar</code></td><td>TCP connect.</td></tr>
-                    <tr><td><code>core::socket_server(port)</code></td><td><code>int → scalar</code></td><td>TCP listen socket on every address (use <code>socket_server_host</code> to bind one).</td></tr>
+                    <tr><td><code>core::socket_client(host, port)</code></td><td><code>str, int → scalar</code></td><td>TCP connect. A host name with a NUL byte is refused (undef); so in <code>socket_server_host</code> and <code>udp_sendto</code>.</td></tr>
+                    <tr><td><code>core::socket_server(port)</code></td><td><code>int → scalar</code></td><td>TCP listen socket on every address (use <code>socket_server_host</code> to bind one). A port outside 0..65535 is refused (undef) by every socket call.</td></tr>
                     <tr><td><code>core::socket_server_backlog(port, backlog)</code></td><td><code>int, int → scalar</code></td><td>TCP listen with explicit backlog.</td></tr>
                     <tr><td><code>core::socket_server_host(host, port, backlog)</code></td><td><code>str, int, int → scalar</code></td><td>TCP listen bound to <code>host</code>. <code>""</code>/<code>"*"</code>/<code>"::"</code> → dual-stack; <code>"0.0.0.0"</code> → IPv4 wildcard; literal → its family. IPv6-aware.</td></tr>
                     <tr><td><code>core::socket_accept(srv)</code></td><td><code>scalar → scalar</code></td><td>Accept a connection (IPv6/IPv4).</td></tr>
@@ -479,7 +479,7 @@
                     <tr><td><code>core::socket_fd(sock)</code></td><td><code>scalar → int</code></td><td>Underlying fd.</td></tr>
                     <tr><td><code>core::socket_set_nonblocking(sock, on)</code></td><td><code>scalar, int → int</code></td><td>Set (1) or clear (0) O_NONBLOCK; 0 on success.</td></tr>
                     <tr><td><code>core::shutdown(fd, how)</code></td><td><code>int, int → int</code></td><td>shutdown(2) on a socket fd (<code>core::socket_fd($sock)</code>); how ∈ {0,1,2}.</td></tr>
-                    <tr><td><code>core::getsockname(fd)</code></td><td><code>int → hash</code></td><td>Local address of a socket fd: hash with <code>addr</code>, <code>port</code>.</td></tr>
+                    <tr><td><code>core::getsockname(fd)</code></td><td><code>int → hash</code></td><td>Local address of a socket fd: hash with <code>addr</code>, <code>port</code> (<code>""</code> and 0 for a socket that is not IPv4 or IPv6, such as a Unix socket).</td></tr>
                     <tr><td><code>core::getpeername(fd)</code></td><td><code>int → hash</code></td><td>Remote address of a socket fd: hash with <code>addr</code>, <code>port</code>.</td></tr>
                     <tr><td><code>core::getsockopt(fd, level, opt)</code></td><td><code>int, int, int → int</code></td><td>getsockopt(2) on a socket fd.</td></tr>
                     <tr><td><code>core::setsockopt(fd, level, opt, val)</code></td><td><code>int, int, int, scalar → int</code></td><td>setsockopt(2). A non-numeric <code>val</code> is the raw option bytes (Perl): <code>core::pack("qq", $sec, $usec)</code> for <code>SO_RCVTIMEO</code>/<code>SO_SNDTIMEO</code>, <code>core::pack("ii", 1, $secs)</code> for <code>SO_LINGER</code>.</td></tr>
@@ -539,7 +539,7 @@
             <table>
                 <thead><tr><th>Function</th><th>Signature</th><th>Description</th></tr></thead>
                 <tbody>
-                    <tr><td><code>core::signal(name, handler)</code></td><td><code>str, scalar → int</code></td><td>Install signal handler. handler can be a code ref or "IGNORE"/"DEFAULT".</td></tr>
+                    <tr><td><code>core::signal(name, handler)</code></td><td><code>str, scalar → int</code></td><td>Install signal handler. handler can be a code ref or "IGNORE"/"DEFAULT". A number other than 0 is refused as a handler.</td></tr>
                     <tr><td><code>core::raise(sig)</code></td><td><code>int → int</code></td><td>raise(3).</td></tr>
                     <tr><td><code>core::sigprocmask(how, \@signals)</code></td><td><code>int, array → int</code></td><td>sigprocmask(2) with an array of signal numbers; 0 on success.</td></tr>
                 </tbody>
@@ -574,7 +574,7 @@
                     <tr><td><code>core::free(\$var)</code></td><td><code>scalar → void</code></td><td>Alias of <code>core::release</code> — does <strong>not</strong> free(3) a raw pointer; use <code>c::free(ptr)</code> for that.</td></tr>
                     <tr><td><code>core::dl_open(path)</code></td><td><code>str → scalar</code></td><td>dlopen(3).</td></tr>
                     <tr><td><code>core::dl_close(handle)</code></td><td><code>scalar → int</code></td><td>dlclose.</td></tr>
-                    <tr><td><code>core::dl_sym(handle, name)</code></td><td><code>scalar, str → scalar</code></td><td>dlsym.</td></tr>
+                    <tr><td><code>core::dl_sym(handle, name)</code></td><td><code>scalar, str → scalar</code></td><td>dlsym. The whole name is used; a NUL byte in it gives undef.</td></tr>
                     <tr><td><code>core::dl_error()</code></td><td><code>→ str</code></td><td>dlerror.</td></tr>
                     <tr><td><code>core::dl_call_void(sym, \@args)</code></td><td><code>scalar, array → void</code></td><td>Call a <code>void(int...)</code> function.</td></tr>
                     <tr><td><code>core::dl_call_int(sym, \@args)</code></td><td><code>scalar, array → int</code></td><td>Call a <code>int(int...)</code> function.</td></tr>
@@ -604,8 +604,8 @@
                     <tr><td><code>core::set_byte(s, pos, val)</code></td><td><code>str, int, int → str</code></td><td>Return s with byte at pos replaced.</td></tr>
                     <tr><td><code>core::read_byte(fd)</code></td><td><code>int → int</code></td><td>Read one byte from a file descriptor.</td></tr>
                     <tr><td><code>core::hex(s)</code></td><td><code>str → int</code></td><td>Parse hex string.</td></tr>
-                    <tr><td><code>core::random_bytes(n)</code></td><td><code>int → str</code></td><td>Cryptographic random bytes.</td></tr>
-                    <tr><td><code>core::random_bytes_hex(n)</code></td><td><code>int → str</code></td><td>Random bytes as hex.</td></tr>
+                    <tr><td><code>core::random_bytes(n)</code></td><td><code>int → str</code></td><td>Cryptographic random bytes, up to 1048576; more is an error.</td></tr>
+                    <tr><td><code>core::random_bytes_hex(n)</code></td><td><code>int → str</code></td><td>Random bytes as hex (2n characters), up to 1048576 bytes; more is an error.</td></tr>
                     <tr><td><code>core::uuid()</code></td><td><code>→ str</code></td><td>Random (version 4) UUID, lower-case.</td></tr>
                     <tr><td><code>core::crc32(data)</code></td><td><code>str → int</code></td><td>CRC-32 of the bytes (the zlib/PNG polynomial), 0 to 4294967295.</td></tr>
                     <tr><td><code>core::strerror(errno)</code></td><td><code>int → str</code></td><td>Errno → message.</td></tr>
@@ -759,7 +759,7 @@
                     <tr><td><code>core::gc_threshold(n)</code></td><td><code>int → void</code></td><td>Candidate count that triggers a collection (default 10000; adapts upward while collections free nothing).</td></tr>
                     <tr><td><code>core::gc_collections()</code> / <code>core::gc_freed()</code></td><td><code>→ int</code></td><td>Collections run / values freed so far.</td></tr>
                     <tr><td><code>core::arena_begin()</code></td><td><code>→ void</code></td><td>Start a request arena: values allocated until <code>arena_end</code> are bump-allocated. Single-threaded scopes only.</td></tr>
-                    <tr><td><code>core::arena_end()</code></td><td><code>→ void</code></td><td>Reclaim the arena in one step. Objects allocated in it run <code>DESTROY</code>, and references its containers hold to values from outside are given back. Do not read an arena value afterwards.</td></tr>
+                    <tr><td><code>core::arena_end()</code></td><td><code>→ void</code></td><td>Reclaim the arena in one step. Objects allocated in it run <code>DESTROY</code>, and references its containers hold to values from outside are given back. Do not read an arena value afterwards. (<code>core::arena_end_release()</code> is an alias.)</td></tr>
                     <tr><td><code>core::arena_active()</code></td><td><code>→ int</code></td><td>1 while an arena is open.</td></tr>
                     <tr><td><code>core::exception_trace()</code></td><td><code>→ str</code></td><td>The Strada call stack captured at the most recent <code>throw</code> in this thread.</td></tr>
                 </tbody>
@@ -804,7 +804,7 @@
             <p><code>length</code>, <code>lc</code>/<code>lower</code>, <code>uc</code>/<code>upper</code>, <code>lcfirst</code>, <code>ucfirst</code>, <code>chomp</code>, <code>chop</code>, <code>chr</code>, <code>ord</code>, <code>reverse</code>, <code>substr</code>, <code>index</code>, <code>rindex</code>, <code>sprintf</code>, <code>printf</code>, <code>join</code>, <code>split</code>, <code>trim</code>, <code>ltrim</code>, <code>rtrim</code>, <code>core::quotemeta</code>, <code>re::match</code>, <code>re::replace</code>, <code>re::replace_all</code>, <code>str::replace</code>, <code>re::captures</code>, <code>re::named_captures</code>, <code>core::pack</code>, <code>core::unpack</code>. Strings are UTF-8 character oriented: <code>length</code>, <code>substr</code>, <code>index</code> and <code>reverse</code> count codepoints (use <code>core::byte_*</code> for bytes). <code>reverse</code> follows context: in scalar context (<code>my $r = reverse(...)</code>, operands of <code>.</code>/<code>eq</code>) it joins its arguments and reverses the string; in list context it reverses the list.</p>
 
             <h3>Numbers</h3>
-            <p><code>abs</code> (same as <code>math::abs</code>), <code>int</code>, <code>hex</code>, <code>oct</code>, <code>math::rand</code>, <code>core::srand</code>.</p>
+            <p><code>abs</code> (same as <code>math::abs</code>), <code>int</code>, <code>num</code> (the value as a floating-point number: <code>num($a) / $b</code> forces floating-point division), <code>hex</code>, <code>oct</code>, <code>math::rand</code>, <code>core::srand</code>.</p>
 
             <h3>Arrays</h3>
             <p><code>push</code>, <code>pop</code>, <code>shift</code>, <code>unshift</code>, <code>splice</code>, <code>each</code>, <code>sort</code>, <code>nsort</code>, <code>reverse</code>, <code>scalar</code>, <code>map</code>, <code>grep</code>, <code>clone</code>, <code>reserve</code>, <code>deref</code>, <code>derefto</code>, <code>deref_array</code>, <code>deref_hash</code>, <code>deref_set</code>.</p>

@@ -143,7 +143,7 @@
                     </tr>
                     <tr>
                         <td><code>async::select(\@chs [, $ms])</code></td>
-                        <td>Block on multiple channels; returns [index, value] (−1 timeout, −2 all closed)</td>
+                        <td>Block on multiple channels; returns [index, value] (−1 timeout, −2 all closed); a negative timeout does not wait</td>
                     </tr>
                     <tr>
                         <td><code>async::sleep($ms)</code></td>
@@ -171,7 +171,7 @@
                     </tr>
                     <tr>
                         <td><code>async::pool_init($n)</code></td>
-                        <td>Initialize thread pool with N workers</td>
+                        <td>Initialize thread pool with N workers (at most 256)</td>
                     </tr>
                     <tr>
                         <td><code>async::pool_shutdown()</code></td>
