@@ -928,6 +928,61 @@ $str =~ tr/a-z/A-Z/;                 # uppercase
 $str =~ y/abc/xyz/;                  # y/// is the same as tr///
 ```
 
+### Regex objects (`qr//`)
+
+`qr/PATTERN/FLAGS` makes a regex object: a value to store, pass and reuse.
+The pattern is compiled when `qr` runs, and one that does not compile
+throws there ("Invalid regular expression in qr//: ..."). Matching against the
+object (`$s =~ $re`) uses its compiled pattern directly and, in compiled programs,
+costs about what a literal `/PATTERN/` does (in strada-interp the pattern is
+still found by its text).
+
+```strada
+my $word = qr/\b\w+\b/;
+my $num  = qr/\d+/i;                    # flags: i m s x n
+my $both = qr/^${word}\s+${num}$/;      # objects go inside other patterns;
+                                       # each keeps its own flags
+if ($line =~ $both) { ... }            # the whole pattern
+my @fields = split(qr/\s*,\s*/, $csv);
+$text =~ s/$num/#/g;
+my array @rules = ([qr/^\d+$/, "number"], [qr/^\w+$/, "word"]);
+func find(scalar $re, array @items) scalar { ... }      # pass it like any value
+my $dyn = qr/^$prefix\d+/;             # variables are read when qr runs
+```
+
+`ref($re)` is `"Regexp"`, and as a string it is Perl's `(?^FLAGS:PATTERN)`,
+which is why it can be compared, printed or used wherever a pattern string
+is. Delimiters: `qr/.../`, `qr{...}`, `qr(...)`, `qr[...]`, `qr<...>`
+(brackets nest), `qr!...!`, `qr|...|`, `qr#...#`. There is no space between
+`qr` and the delimiter, and `qr` is not available as a function name.
+Changing a variable that holds one (`.=`, `s///`) leaves a plain string.
+
+### Perl forms (2026-12)
+
+```strada
+push @list, $x;                          # list operators without parentheses:
+say "total: ", $n;                       # print say printf sprintf join push
+my str $csv = join ",", @fields;         # unshift splice die warn split reverse
+die "cannot continue\n" unless $ok;
+say $fh "to a handle";  print STDERR "to stderr\n";
+
+open(my $fh, "<", $path) or die "cannot open\n";   # Perl's open: sets $fh,
+my str $line = <$fh>;                               # true when it opened
+close($fh);
+
+my array @all = (0, ...@first, ...$ref, 9);         # spread in a list literal
+
+$Text::Wrap::columns = 60;               # another package's `our` variable
+push(@Mod::list, $Mod::count);
+
+use strict "types";                      # nested element types are checked
+my array<array<int>> @grid = ([1, 2], [3]);
+my hash<str, array<str>> %groups = (a => ["x"]);
+```
+
+`my $x` inside a call's arguments declares `$x` in the enclosing block.
+`core::open($path, $mode)` (returns the handle) remains the Strada form.
+
 ### Default-target matching
 
 A bare `/PATTERN/` (or `m/PATTERN/`) used as a condition matches against `$_`. Write it directly after the opening `(` — `if (/a/)`, `!(/a/)`, `(/a/) && (/b/)`; after `!`, `&&`, `||` or a statement-modifier `if` without parentheses the `/` does not start a regex:
@@ -1384,8 +1439,8 @@ func main() int {
   `GetOptionsFromArray(\@args, ...)`. Errors print Perl's messages to STDERR
   and GetOptions returns 0. `Configure` takes bundling, no_ignore_case,
   pass_through, require_order, gnu_getopt and Perl's other settings.
-- **File::Basename**: fileparse's suffixes are regex strings (there is no
-  `qr//`); basename's are literal.
+- **File::Basename**: fileparse's suffixes are regexes, as strings or
+  `qr//` objects; basename's are literal.
 - **File::Temp**: `tempfile` returns `(fh, name)`, opened read/write, mode
   0600. Use the list form `my ($fh, $name) = tempfile(...)`: there is no
   scalar-context form. There are also `tempdir`, `mktemp`, and the objects
@@ -1397,6 +1452,67 @@ func main() int {
 - **Scalar::Util**: use `core::weaken` / `core::isweak` directly; do not list
   `weaken` in the import list.
 - **Carp**: `croak` and `carp` report the caller's file and line.
+
+More Perl-compatible modules (2026-12-23). Their output and error texts
+were checked against Perl 5.38; each module's header comment lists where
+it differs.
+
+```strada
+use Data::Dumper qw(Dumper);
+use Storable qw(store retrieve freeze thaw dclone);
+use Encode qw(encode decode encode_utf8 decode_utf8);
+use MIME::Base64 qw(encode_base64 decode_base64);
+use Time::Local qw(timegm timelocal);
+use Time::Piece qw(localtime gmtime);     # objects; also Time::Seconds
+use Text::Wrap qw(wrap fill);
+use Term::ANSIColor qw(color colored colorstrip);
+use IO::Socket::INET;                     # and IO::Socket::UNIX
+use Logger;                               # a Strada module, not a Perl one
+```
+
+- **Settings are Perl's package variables**: `$Data::Dumper::Indent = 1;`,
+  `$Text::Wrap::columns = 60;`, `$Term::ANSIColor::EACHLINE = "\n";`.
+  (`Data::Dumper->Indent(1)` and `Text::Wrap::set_columns(60)` set the same
+  variables.)
+- **Data::Dumper**: `Dumper(LIST)` and the object form
+  `Data::Dumper->new([values], [names])->Indent(1)->Sortkeys(1)->Dump()`,
+  with Indent, Terse, Sortkeys, Useqq, Quotekeys, Pad, Varname, Pair and
+  Trailingcomma. Output is Perl's text. Without Sortkeys, keys come in
+  insertion order.
+- **Storable**: reads and writes Perl's own format, so files and frozen
+  strings can be exchanged with Perl programs. `store` / `nstore` /
+  `freeze` / `nfreeze` take a reference; shared and cyclic structures and
+  objects survive. STORABLE_freeze hooks are not called.
+- **Encode**: `encode(NAME, $chars)` gives bytes, `decode(NAME, $bytes)`
+  gives a character string. UTF-8, iso-8859-1, ascii, cp1252, UTF-16/32
+  (BE, LE). The third argument is `Encode::FB_CROAK()` to throw on bad
+  input; without it bad input becomes U+FFFD or `?`.
+- **MIME::Base64**: `encode_base64` breaks lines at 76 characters and ends
+  them with "\n" (pass "" as the second argument for one line).
+  `core::base64_encode` is the plain conversion.
+- **Time::Local**: `timegm` / `timelocal` (`_modern`, `_posix`, `_nocheck`
+  forms too) with Perl's year rules and range errors.
+- **Time::Piece**: `localtime()` / `gmtime()` / `Time::Piece->strptime(TEXT,
+  FORMAT)` objects with Perl's accessors (`ymd`, `hms`, `datetime`,
+  `strftime`, `epoch`, `add_months`, ...); `$t + 60`, `$t2 - $t1` (a
+  Time::Seconds), comparisons and `"$t"` work through operator overloading,
+  which turns on the overload checks for the whole program.
+- **Text::Wrap**: `wrap(FIRST_INDENT, REST_INDENT, TEXT...)` and `fill`.
+- **Term::ANSIColor**: `color`, `colored`, `uncolor`, `colorstrip`,
+  `colorvalid`; honours `ANSI_COLORS_DISABLED` and `NO_COLOR`. No constants
+  (`RED`, `RESET`).
+- **IO::Socket::INET / IO::Socket::UNIX**: TCP and Unix-domain stream
+  sockets. `new(PeerAddr => H, PeerPort => P)` or `new(LocalPort => P,
+  Listen => N)`; `accept`, `print`, `printf`, `say`, `send`, `getline`
+  (keeps the newline), `getlines`, `close`, `shutdown`, `peerhost`,
+  `sockport`, `timeout`. A method cannot store into the caller's variable,
+  so in place of `read` / `sysread` / `recv` there are `read_bytes(N)` and
+  `read_some(N)`, which return the data. `new` returns undef on failure;
+  `IO::Socket::errstr()` has the reason.
+- **Logger**: `Logger->new(name => "app", level => "info", file => PATH)`,
+  then `$log->info("x=%d", $x)`, `debug`, `warn`, `error`, `fatal`,
+  `is_debug()`; destinations `file`, `to => "stderr"|"stdout"`, `handle`,
+  `sink => fn (str $line, str $level, str $message) {...}`; `json => 1`.
 
 **Parallel::Fork** runs functions in child processes, which is how to use
 several CPU cores (threads take turns under a global lock):
