@@ -789,7 +789,7 @@ my @hits  = grep { $_ =~ $word } @list;
 say(ref($word));                          # Regexp
 say($word);                               # (?^i:[a-z]+)</code></pre>
 
-            <p>A pattern that does not compile throws when the <code>qr//</code> is evaluated ("Invalid regular expression in qr//: ..."). In compiled programs <code>$s =~ $re</code> uses the object's own compiled pattern and costs about what a literal <code>/re/</code> does. Differences from Perl: the patterns are PCRE2's, <code>ref(\$re)</code> is "SCALAR", and <code>tr///</code> on a variable holding a regex object leaves it a regex object. <code>qr</code> cannot be used as a function name.</p>
+            <p>A pattern that does not compile throws when the <code>qr//</code> is evaluated ("Invalid regular expression in qr//: ..."). <code>$s =~ $re</code> costs about what a literal <code>/re/</code> does, compiled and in the interpreter. Changing a variable that holds one (<code>.=</code>, <code>x=</code>, a <code>s///</code> that matches, a <code>tr///</code> that writes, <code>chop</code>, <code>substr</code>) leaves a plain string; a <code>chomp</code> that removes nothing, a <code>s///</code> that does not match and the counting form <code>tr/a//</code> keep the object, as in Perl. Differences from Perl: the patterns are PCRE2's and <code>ref(\$re)</code> is "SCALAR". <code>qr</code> cannot be used as a function name.</p>
 
             <h2>Performance Tips</h2>
 

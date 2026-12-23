@@ -344,11 +344,14 @@ die "no input" unless @names;</code></pre>
             <p>Your own functions still need parentheses. <code>push</code> returns nothing (Perl returns the new length).</p>
 
             <h3><code>my</code> Inside a Statement, and Perl's <code>open</code></h3>
-            <p>A <code>my $x</code> written inside an expression declares the variable in the enclosing block, so it is still there after the statement (inside an <code>if</code> / <code>while</code> condition it is scoped to that statement). With it comes Perl's three-argument <code>open</code>, which stores the handle and is true on success, and a bare <code>close</code>:</p>
+            <p>A <code>my $x</code>, <code>my @a</code> or <code>my %h</code> written inside an expression declares the variable in the enclosing block, so it is still there after the statement (inside an <code>if</code> / <code>while</code> condition it is scoped to that statement). With it comes Perl's three-argument <code>open</code>, which stores the handle and is true on success, and a bare <code>close</code>:</p>
             <pre><code>open(my $fh, "&lt;", $path) or die("cannot read $path");
 while (defined(my $line = &lt;$fh&gt;)) { say($line); }
-close($fh);</code></pre>
-            <p><code>core::open($path, $mode)</code>, which returns the handle, is unchanged.</p>
+close($fh);
+
+chomp(my @lines = &lt;$in&gt;);                 # declare, read and chomp
+while (my @row = next_row()) { ... }      # runs while the list is non-empty</code></pre>
+            <p>An array or hash assignment used as a value is its element count where one value is wanted (a condition, a number, a scalar) and its elements in a list, as in Perl. <code>core::open($path, $mode)</code>, which returns the handle, is unchanged.</p>
 
             <h2>Blocks</h2>
 
