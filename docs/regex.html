@@ -774,12 +774,30 @@
                 </tbody>
             </table>
 
+            <h2 id="qr">Regex Objects (qr//)</h2>
+
+            <p><code>qr/PATTERN/FLAGS</code> makes a regex value that can be stored, passed to functions, matched against, put inside other patterns (it keeps its own flags there) and given to <code>split</code>, <code>s///</code> and <code>grep</code>. Flags: <code>i m s x n</code>. Delimiters: <code>/ { ( [ &lt;</code> (brackets nest) and <code>! | # ~ ^</code>.</p>
+
+            <pre><code>my $word = qr/[a-z]+/i;
+my $num  = qr{\d+};
+
+if ($text =~ $word) { say("has a word"); }
+if ($text =~ /^${word}-${num}$/) { say("word-number"); }
+
+my @parts = split($num, "a1b22c");        # a, b, c
+my @hits  = grep { $_ =~ $word } @list;
+say(ref($word));                          # Regexp
+say($word);                               # (?^i:[a-z]+)</code></pre>
+
+            <p>A pattern that does not compile throws when the <code>qr//</code> is evaluated ("Invalid regular expression in qr//: ..."). In compiled programs <code>$s =~ $re</code> uses the object's own compiled pattern and costs about what a literal <code>/re/</code> does. Differences from Perl: the patterns are PCRE2's, <code>ref(\$re)</code> is "SCALAR", and <code>tr///</code> on a variable holding a regex object leaves it a regex object. <code>qr</code> cannot be used as a function name.</p>
+
             <h2>Performance Tips</h2>
 
             <div class="info-box">
                 <strong>Regex Performance</strong>
                 <ul>
                     <li>Compiled PCRE2 patterns are cached (128-slot cache) for fast repeated matching</li>
+                    <li>For a pattern built at run time and used many times, make a <code>qr//</code> object once and match against it</li>
                     <li>Use anchors (<code>^</code>, <code>$</code>) when possible to limit the search space</li>
                     <li>Prefer <code>index()</code> for simple substring searches (no regex overhead)</li>
                     <li>Use <code>str::replace()</code> for literal string replacement (faster than regex)</li>

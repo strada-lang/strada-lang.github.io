@@ -333,6 +333,23 @@ say(scalar(@{$r}));      # 1: the same array, refilled</code></pre>
 <span class="func">say</span>(<span class="func">exists</span> <span class="sigil">$h</span>{<span class="string">"b"</span>} ? <span class="string">"yes"</span> : <span class="string">"no"</span>);   <span class="comment"># yes</span></code></pre>
             <p>The same applies to <code>values</code>, <code>each</code>, <code>defined</code>, <code>ref</code>, <code>lc</code>, <code>length</code> and similar functions. Nest calls with parentheses: write <code>scalar(keys %h)</code>, not <code>scalar keys %h</code>.</p>
 
+            <h3>List Operators (No Parentheses)</h3>
+            <p><code>print</code>, <code>say</code>, <code>printf</code>, <code>sprintf</code>, <code>join</code>, <code>push</code>, <code>unshift</code>, <code>splice</code>, <code>die</code>, <code>warn</code>, <code>split</code>, <code>reverse</code> and <code>open</code> take their argument list without parentheses. The list runs to the end of the statement, or to <code>or</code> / <code>and</code> or a statement modifier:</p>
+            <pre><code>push @names, "ann", "bob";
+my $line = join ", ", @names;
+say "names: $line" if $verbose;
+say STDERR "warning";             # a handle in front, as in Perl
+print $fh "to a file\n";
+die "no input" unless @names;</code></pre>
+            <p>Your own functions still need parentheses. <code>push</code> returns nothing (Perl returns the new length).</p>
+
+            <h3><code>my</code> Inside a Statement, and Perl's <code>open</code></h3>
+            <p>A <code>my $x</code> written inside an expression declares the variable in the enclosing block, so it is still there after the statement (inside an <code>if</code> / <code>while</code> condition it is scoped to that statement). With it comes Perl's three-argument <code>open</code>, which stores the handle and is true on success, and a bare <code>close</code>:</p>
+            <pre><code>open(my $fh, "&lt;", $path) or die("cannot read $path");
+while (defined(my $line = &lt;$fh&gt;)) { say($line); }
+close($fh);</code></pre>
+            <p><code>core::open($path, $mode)</code>, which returns the handle, is unchanged.</p>
+
             <h2>Blocks</h2>
 
             <p>Blocks are delimited by curly braces and create a new scope:</p>

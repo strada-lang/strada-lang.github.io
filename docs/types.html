@@ -237,6 +237,16 @@ my int $val = flexible();    # 42</code></pre>
                 <code>our</code> globals use the runtime registry &mdash; slightly slower but accessible from any module via <code>core::global_get("pkg::name")</code>.
             </div>
 
+            <h3>Another package's variables</h3>
+            <p>An <code>our</code> variable can be named from outside its package, as in Perl: <code>$Pkg::name</code>, <code>@Pkg::name</code>, <code>%Pkg::name</code>. Reading, assigning, compound assignment, <code>local</code>, <code>\</code>, closures and <code>${Pkg::name}</code> in strings and patterns all work, also when the package is linked as a module object.</p>
+            <pre><code>use Text::Wrap;
+
+$Text::Wrap::columns = 60;
+local $Counter::step = 5;
+say("width ${Text::Wrap::columns}");
+push(@Registry::names, "new");</code></pre>
+            <p>A qualified name that no package declares is a new global.</p>
+
             <h2>Integers (int)</h2>
 
             <p>Integers use <strong>tagged pointer representation</strong>: they are encoded directly in the pointer with zero heap allocation. This makes integer arithmetic, comparisons, loop counters, and array indexing extremely fast with no memory management overhead.</p>
@@ -540,6 +550,7 @@ compilation failed: 4 semantic errors</code></pre>
 
             <h3>Element types</h3>
             <p>Arrays and hashes can say what they hold: <code>array&lt;T&gt;</code>, <code>hash&lt;T&gt;</code> or <code>hash&lt;str, T&gt;</code>, where <code>T</code> is <code>int</code>, <code>num</code>, <code>str</code>, <code>scalar</code> or a class name. Reading an element (<code>$list[0]</code>, <code>$age{"bob"}</code>, <code>shift(@list)</code>) gives a value of that type. They work in <code>my</code> declarations, parameters and return types.</p>
+            <p>Element types nest to any depth: <code>array&lt;array&lt;int&gt;&gt;</code>, <code>hash&lt;str, array&lt;Dog&gt;&gt;</code>, <code>array&lt;hash&lt;str, int&gt;&gt;</code>; <code>array&lt;array&gt;</code> is an array of untyped arrays. A <code>[...]</code> or <code>{...}</code> literal stored there is checked item by item, <code>\@x</code> and <code>\%x</code> by the variable's declared type, and <code>$m[i][j]</code>, <code>$t{k}{j}</code> and <code>push(@{$m[i]}, v)</code> have the inner type. A plain number or string where a container is declared is an error, and so is a <code>[...]</code> or <code>{...}</code> literal where an <code>int</code>, <code>num</code> or <code>str</code> element is declared.</p>
 
             <h3>Conversions</h3>
             <table>
@@ -597,7 +608,7 @@ func main() int {
             <p>An object that arrives as a parameter, from a function or out of a container has no known class, and calls on it are not checked. Neither is a method with an <code>around</code> modifier, nor a call through <code>$self</code> to a method that a subclass overrides.</p>
 
             <div class="info-box warning">
-                <strong>Limits.</strong> Element types are checked at compile time only: a value that reaches a typed container through untyped code is not converted. Not checked yet: method calls on an object whose class the compiler does not know (see below). An object stored in an <code>array&lt;int&gt;</code> is not flagged. Nested element types (<code>array&lt;array&lt;int&gt;&gt;</code>) are a syntax error. Bare <code>use strict;</code> is accepted and does nothing (Strada already requires declared variables); type checking is <code>use strict "types";</code>.
+                <strong>Limits.</strong> Element types are checked at compile time only: a value that reaches a typed container through untyped code is not converted. Not checked yet: method calls on an object whose class the compiler does not know (see below). An object stored in an <code>array&lt;int&gt;</code> is not flagged. Bare <code>use strict;</code> is accepted and does nothing (Strada already requires declared variables); type checking is <code>use strict "types";</code>.
             </div>
 
             <h3 id="typing-speed">What typing buys in speed</h3>

@@ -564,6 +564,26 @@ make lib-dbi
             <pre><code><span class="comment"># Build all standard libraries at once</span>
 make libs</code></pre>
 
+            <h3 id="perl-modules">Perl-Compatible Modules</h3>
+            <p>These modules are written in Strada, need no build step (<code>use Data::Dumper;</code>) and follow Perl's behaviour, error messages included. Each is tested compiled and in the interpreter against output from Perl 5.38; the header comment of each file lists its differences from Perl.</p>
+            <table>
+                <thead>
+                    <tr><th>Module</th><th>Notes</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>Getopt::Long</code></td><td><code>GetOptions("v+" =&gt; \$v, ...)</code>, hash storage, <code>Configure</code>, <code>GetOptionsFromArray</code></td></tr>
+                    <tr><td><code>File::Basename</code>, <code>File::Spec</code>, <code>File::Spec::Functions</code>, <code>File::Path</code>, <code>File::Copy</code>, <code>File::Temp</code>, <code>Cwd</code></td><td>Paths and files</td></tr>
+                    <tr><td><code>Carp</code>, <code>Scalar::Util</code></td><td><code>weaken</code> stays <code>core::weaken</code></td></tr>
+                    <tr><td><code>Data::Dumper</code></td><td>Perl's XS output format; <code>Indent</code>, <code>Sortkeys</code>, <code>Terse</code>; a regex object prints as <code>qr/.../</code></td></tr>
+                    <tr><td><code>Storable</code></td><td>Writes Perl's binary format: <code>freeze</code> / <code>store</code> give the bytes of Perl's <code>nfreeze</code> / <code>nstore</code>, and images from a 64-bit little-endian Perl are read. Hooks, tied values and code throw</td></tr>
+                    <tr><td><code>Encode</code>, <code>MIME::Base64</code></td><td>Byte strings against character strings, as in Perl</td></tr>
+                    <tr><td><code>Time::Local</code>, <code>Time::Piece</code>, <code>Time::Seconds</code></td><td><code>Time::Piece</code> objects compare, subtract and stringify through <code>use overload</code>; <code>strptime</code> is a port of Perl's parser</td></tr>
+                    <tr><td><code>Text::Wrap</code>, <code>Term::ANSIColor</code></td><td>Settings as in Perl: <code>$Text::Wrap::columns = 60;</code></td></tr>
+                    <tr><td><code>IO::Socket</code>, <code>IO::Socket::INET</code>, <code>IO::Socket::UNIX</code></td><td>TCP and Unix stream sockets. <code>read</code> / <code>sysread</code> / <code>recv</code> are replaced by <code>read_bytes(N)</code> / <code>read_some(N)</code></td></tr>
+                    <tr><td><code>Logger</code></td><td>Levelled logging (a Strada module; Perl has no core equivalent)</td></tr>
+                </tbody>
+            </table>
+
             <h2>Troubleshooting</h2>
 
             <h3>Common Errors</h3>

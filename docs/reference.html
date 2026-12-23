@@ -397,6 +397,7 @@
                     <tr><td><code>slurp($path)</code></td><td>Read entire file as string</td></tr>
                     <tr><td><code>spew($path, $data)</code></td><td>Write string to file</td></tr>
                     <tr><td><code>core::open($path, $mode)</code></td><td>Open file, return filehandle (modes: <code>"r"</code>/<code>"&lt;"</code>, <code>"w"</code>/<code>"&gt;"</code>, <code>"a"</code>/<code>"&gt;&gt;"</code>)</td></tr>
+                    <tr><td><code>open(my $fh, $mode, $path)</code></td><td>Perl's form: stores the handle in the variable, true on success; <code>close($fh)</code> closes it</td></tr>
                     <tr><td><code>core::open(\$var, $mode)</code></td><td>Open in-memory handle (ref-style, writeback on close)</td></tr>
                     <tr><td><code>core::open_str($content, $mode)</code></td><td>Open in-memory handle from string</td></tr>
                     <tr><td><code>core::str_from_fh($fh)</code></td><td>Extract string from memstream</td></tr>
@@ -1035,7 +1036,9 @@
                     <tr><td><code>--full-profile</code></td><td>Line-level profiling (writes <code>strada-prof.out</code>; implies <code>-g</code>)</td></tr>
                     <tr><td><code>-w, --warnings</code></td><td>Show compiler warnings</td></tr>
                     <tr><td><code>--check</code></td><td>Syntax and semantic check only (no output); exit status 0 if clean</td></tr>
-                    <tr><td><code>--tcc</code></td><td>Compile the generated C with tcc (fast, unoptimized), link with the C compiler</td></tr>
+                    <tr><td><code>--tcc</code></td><td>Compile the generated C with tcc (fast, unoptimized), link with the C compiler. With <code>-M</code> the module object is compiled by tcc too (development builds)</td></tr>
+                    <tr><td><code>--deps[=FILE]</code></td><td>Write a make dependency file: the output depends on the input and on the source of every module the compile resolved, also those reached through another module. Default FILE: the output with its extension replaced by <code>.d</code></td></tr>
+                    <tr><td><code>--no-pch</code></td><td>Do not use the precompiled runtime header (the driver keeps one per compiler and flag set in <code>~/.cache/strada/pch</code> and uses it for builds without <code>-g</code> and LTO)</td></tr>
                     <tr><td><code>--split-main</code></td><td>Write the C as up to 25 files and compile them in parallel; a rebuild recompiles only the files whose C changed (executables and <code>--shared</code>; for programs without file-level variables or <code>__C__</code> blocks outside functions)</td></tr>
                     <tr><td><code>-t, --timing</code></td><td>Show compilation phase timing (<code>stradac</code> only)</td></tr>
                     <tr><td><code>--shared</code></td><td>Compile as shared library (.so)</td></tr>

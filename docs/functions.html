@@ -166,6 +166,7 @@
 <pre><code><span class="keyword">my</span> <span class="type">array</span> <span class="sigil">@values</span> = (<span class="number">10</span>, <span class="number">20</span>, <span class="number">30</span>);
 <span class="func">sum</span>(...<span class="sigil">@values</span>);               <span class="comment"># 60</span>
 <span class="func">sum</span>(<span class="number">1</span>, ...<span class="sigil">@values</span>, <span class="number">99</span>);       <span class="comment"># 160 (mixed args and spread)</span></code></pre>
+            <p>The same form works in list and array literals: <code>my @all = (0, ...@values, 9);</code>, <code>[...$aref, 4]</code>. An array or hash named by its sigil flattens there anyway; <code>...EXPR</code> on anything else is <code>@{EXPR}</code>.</p>
 
             <h2>Return Types</h2>
 
