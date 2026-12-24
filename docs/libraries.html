@@ -580,9 +580,34 @@ make libs</code></pre>
                     <tr><td><code>Time::Local</code>, <code>Time::Piece</code>, <code>Time::Seconds</code></td><td><code>Time::Piece</code> objects compare, subtract and stringify through <code>use overload</code>; <code>strptime</code> is a port of Perl's parser</td></tr>
                     <tr><td><code>Text::Wrap</code>, <code>Term::ANSIColor</code></td><td>Settings as in Perl: <code>$Text::Wrap::columns = 60;</code></td></tr>
                     <tr><td><code>IO::Socket</code>, <code>IO::Socket::INET</code>, <code>IO::Socket::UNIX</code></td><td>TCP and Unix stream sockets. <code>read</code> / <code>sysread</code> / <code>recv</code> are replaced by <code>read_bytes(N)</code> / <code>read_some(N)</code></td></tr>
+                    <tr><td><code>IO::Socket::INET</code> with <code>Proto =&gt; "udp"</code></td><td>UDP sockets: <code>send</code>, <code>send_to(DATA, HOST, PORT)</code>, <code>my ($data, $host, $port) = $sock-&gt;recv_from(MAXLEN)</code></td></tr>
+                    <tr><td><code>IO::Select</code></td><td><code>can_read(SECONDS)</code>, <code>can_write</code>, <code>add</code>, <code>remove</code>, <code>IO::Select::select</code>, over sockets, filehandles and descriptors</td></tr>
                     <tr><td><code>Logger</code></td><td>Levelled logging (a Strada module; Perl has no core equivalent)</td></tr>
                 </tbody>
             </table>
+
+            <h3 id="net-markup">Network and Markup Modules</h3>
+            <p>Also written in Strada, with no build step. Each file's header comment is its reference.</p>
+            <table>
+                <thead>
+                    <tr><th>Module</th><th>What it does</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>HTTP::Server</code></td><td>A small single-process HTTP/1.1 server: routes with <code>:name</code> and <code>*rest</code>, static files, keep-alive, chunked request bodies, size limits. No TLS; one handler runs at a time. For production use Cannoli</td></tr>
+                    <tr><td><code>WebSocket</code></td><td>RFC 6455: server side through <code>HTTP::Server</code>'s <code>websocket</code> routes, and <code>WebSocket::Client::connect("ws://...")</code>. No <code>wss://</code></td></tr>
+                    <tr><td><code>XML</code></td><td><code>XML::parse</code> into a tree (errors carry line and column), <code>find</code>, <code>at("a/b")</code>, CSS-like <code>select</code>, editing, <code>to_string</code>. No entity is expanded, so untrusted input is safe to parse</td></tr>
+                    <tr><td><code>HTML</code></td><td><code>HTML::parse</code> never fails on real-world HTML (unclosed tags, unquoted attributes, named entities) and returns the same nodes as <code>XML</code>; <code>HTML::to_html</code> writes them back</td></tr>
+                </tbody>
+            </table>
+            <pre><code>use HTTP::Server;
+my $srv = HTTP::Server-&gt;new(Port =&gt; 8080);
+$srv-&gt;get("/user/:id", func ($req, $res) { $res-&gt;text("id " . $req-&gt;param("id")); });
+$srv-&gt;websocket("/chat", { message =&gt; func ($ws, $data, $binary) { $ws-&gt;send("echo: " . $data); } });
+$srv-&gt;run();
+
+use HTML;
+my $page = HTML::parse($html);
+foreach my $a ($page-&gt;select("a[href]")) { say($a-&gt;attr("href")); }</code></pre>
 
             <h2>Troubleshooting</h2>
 

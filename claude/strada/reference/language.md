@@ -1516,10 +1516,51 @@ use Logger;                               # a Strada module, not a Perl one
   so in place of `read` / `sysread` / `recv` there are `read_bytes(N)` and
   `read_some(N)`, which return the data. `new` returns undef on failure;
   `IO::Socket::errstr()` has the reason.
+- **IO::Socket::INET with `Proto => "udp"`**: `new(Proto => "udp",
+  LocalPort => P)` binds, `new(Proto => "udp", PeerAddr => H, PeerPort =>
+  P)` has a default destination. `send(DATA)`, `send_to(DATA, HOST, PORT)`,
+  `my ($data, $host, $port) = $sock->recv_from(MAXLEN);` (an empty list on
+  a timeout). After `recv_from`, `send` answers that sender.
+- **IO::Select**: `IO::Select->new(@handles)`, `add`, `remove`, `exists`,
+  `handles`, `count`, `can_read(SECONDS)`, `can_write`, `has_exception`,
+  `IO::Select::select($r, $w, $e, SECONDS)`. Handles: IO::Socket objects,
+  runtime sockets, filehandles, descriptor numbers.
+- **HTTP::Server**: a small single-process HTTP/1.1 server.
+  `my $srv = HTTP::Server->new(Port => 8080);` then
+  `$srv->get("/user/:id", func ($req, $res) { $res->text("id " . $req->param("id")); });`
+  (`post`, `put`, `patch`, `del`, `any`, `static(PREFIX, DIR)`,
+  `websocket(PATH, { message => func ($ws, $data, $binary) {...} })`), and
+  `$srv->run();`. Request: `method`, `path`, `query("n")`, `form("n")`,
+  `header("N")`, `body`, `param("n")`. Response (chainable): `status(N)`,
+  `header(N, V)`, `text` / `html` / `json` / `body`, `redirect(URL)`,
+  `file(PATH)`. `handle_once(SECONDS)` runs one round of the loop.
+- **WebSocket**: `WebSocket::Client::connect("ws://host:port/path")`, then
+  `$ws->send(TEXT)`, `send_binary`, `my $m = $ws->recv(SECONDS);`
+  (`$m->{"type"}` text / binary / close, `$m->{"data"}`), `close`. Server
+  side through `HTTP::Server`'s `websocket` routes. No TLS.
+- **XML**: `my $doc = XML::parse($text);` (dies with line and column on
+  malformed XML). Nodes: `name`, `attr("n")`, `children`, `text`,
+  `find("child")`, `first("child")`, `find_all("anywhere")`,
+  `at("a/b")`, `select("book[lang=en] > title")`, `to_string("  ")`;
+  build with `XML::element("name", { attr => "v" }, "text", $child)`,
+  `set_attr`, `add`, `remove`, `set_text`. No DTD entities are expanded.
+- **HTML**: `my $doc = HTML::parse($page);` never fails (unclosed tags,
+  unquoted attributes, named entities); the nodes are XML's, so
+  `$doc->select("a[href]")`, `->attr("href")`, `->text()` work;
+  `HTML::to_html($node)`, `HTML::trim_text($s)`, `HTML::unescape($s)`.
 - **Logger**: `Logger->new(name => "app", level => "info", file => PATH)`,
   then `$log->info("x=%d", $x)`, `debug`, `warn`, `error`, `fatal`,
   `is_debug()`; destinations `file`, `to => "stderr"|"stdout"`, `handle`,
   `sink => fn (str $line, str $level, str $message) {...}`; `json => 1`.
+
+**Tools.** `strada-fmt -w FILE...` reformats source (white space only;
+`--check` exits 1 when a file would change). `strada-lint FILE...` prints
+`FILE:LINE:COL: SEVERITY: MESSAGE [RULE]` for the compiler's diagnostics and
+its own rules, and exits 1 when it found something; run it on code you
+wrote before calling it done. Its most useful rule for code translated
+from Perl: `"$name"` in a string is literal text (write `"${name}"`).
+`# lint: ignore RULE` at the end of a line drops a finding. `strada-lsp`
+is a language server for editors. All three come from `make tools`.
 
 **Parallel::Fork** runs functions in child processes, which is how to use
 several CPU cores (threads take turns under a global lock):

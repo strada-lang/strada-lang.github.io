@@ -1038,12 +1038,26 @@
                     <tr><td><code>--check</code></td><td>Syntax and semantic check only (no output); exit status 0 if clean</td></tr>
                     <tr><td><code>--tcc</code></td><td>Compile the generated C with tcc (fast, unoptimized), link with the C compiler. With <code>-M</code> the module object is compiled by tcc too (development builds)</td></tr>
                     <tr><td><code>--deps[=FILE]</code></td><td>Write a make dependency file: the output depends on the input and on the source of every module the compile resolved, also those reached through another module. Default FILE: the output with its extension replaced by <code>.d</code></td></tr>
+                    <tr><td><code>--deps-interfaces</code></td><td>As <code>--deps</code>, for projects built from module objects: a module known only through its object is listed by that object's interface stamp (<code>OBJECT.ifstamp</code>, rewritten only when the module's interface changes), so a change inside a function body rebuilds that module alone. Run make over the objects until a pass rebuilds nothing (recipe in the <code>strada</code> man page)</td></tr>
                     <tr><td><code>--no-pch</code></td><td>Do not use the precompiled runtime header (the driver keeps one per compiler and flag set in <code>~/.cache/strada/pch</code> and uses it for builds without <code>-g</code> and LTO)</td></tr>
                     <tr><td><code>--split-main</code></td><td>Write the C as up to 25 files and compile them in parallel; a rebuild recompiles only the files whose C changed (executables and <code>--shared</code>; for programs without file-level variables or <code>__C__</code> blocks outside functions)</td></tr>
                     <tr><td><code>-t, --timing</code></td><td>Show compilation phase timing (<code>stradac</code> only)</td></tr>
                     <tr><td><code>--shared</code></td><td>Compile as shared library (.so)</td></tr>
                     <tr><td><code>-L &lt;path&gt;</code></td><td>Add library search path (high priority)</td></tr>
                     <tr><td><code>-LL &lt;path&gt;</code></td><td>Add library search path (low priority)</td></tr>
+                </tbody>
+            </table>
+
+            <h3 id="tools">Formatter, Linter, Language Server</h3>
+            <p><code>make tools</code> builds three programs in <code>tools/</code>:</p>
+            <table>
+                <thead>
+                    <tr><th>Tool</th><th>Description</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>strada-fmt</code></td><td>Reformats source. White space only: every token is kept and checked. <code>-w</code> rewrites in place, <code>--check</code> lists files that would change (exit 1), <code>--diff</code> shows the change</td></tr>
+                    <tr><td><code>strada-lint</code></td><td>Reports the compiler's errors and warnings and its own rules as <code>FILE:LINE:COL: SEVERITY: MESSAGE [RULE]</code>; exit 1 on findings. Rules include <code>"$name"</code> in a string (literal text in Strada), <code>@a[0]</code>, <code>==</code> against a string, <code>if ($x = 5)</code>, an empty <code>catch</code>, code after <code>return</code>. <code># lint: ignore</code> at the end of a line drops a finding</td></tr>
+                    <tr><td><code>strada-lsp</code></td><td>A language server for editors: diagnostics, document symbols, go to definition, hover, completion, formatting. Setup for Neovim, Helix and Emacs is in <code>editors/README.md</code></td></tr>
                 </tbody>
             </table>
 
