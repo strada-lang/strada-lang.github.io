@@ -140,6 +140,8 @@
             <pre><code>./strada -M src/
 <span class="comment"># -> sibling .o next to every .strada under src/</span></code></pre>
 
+            <p><strong>Name every module a <code>-M</code> file calls.</strong> A file compiled on its own needs <code>use Other;</code> (or <code>use Other ();</code>, which skips its <code>import</code>) for every module whose functions it calls, also when a module it uses already uses <code>Other</code>. For a function that only the loading program defines, declare it: <code>extern func Other::f(scalar $r, hash %opts) str;</code>. A call to an undeclared <code>Other::f</code> compiles with a warning and passes its arguments as written: lists and <code>name =&gt; value</code> pairs are not packed and default values are not filled in. The same call works when the program is compiled as a whole, so the warning is the only sign.</p>
+
             <p><strong>Bundled object file (legacy; embeds all <code>use</code>d module code):</strong></p>
             <pre><code>./strada --object-full lib/MathLib.strada -o lib/MathLib.o</code></pre>
 
