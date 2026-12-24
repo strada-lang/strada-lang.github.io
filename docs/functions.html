@@ -309,6 +309,40 @@ my int $v = flexible();    <span class="comment"># scalar context</span></code><
 <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$ref</span> = \&<span class="func">twice</span>;
 <span class="func">say</span>(<span class="sigil">$ref</span>->(<span class="number">10</span>));  <span class="comment"># 20</span></code></pre>
 
+            <p>A call through the reference with fewer arguments applies the function's default parameter values; extra arguments are dropped.</p>
+
+            <h2 id="attributes">Function Attributes</h2>
+
+            <p>A function can carry attributes, written after the parameter list and return type (after the name, for a function without a parameter list). Several may follow each other:</p>
+
+            <pre><code>package Web::Attrs;
+our hash %flags;
+
+func MODIFY_CODE_ATTRIBUTES(scalar $pack, str $name, scalar $ref, ...@attrs) array {
+    my array @unknown = ();
+    foreach my $a (@attrs) {
+        if ($a eq "Index" || $a =~ /^Path\(/) { $flags{$pack . "::" . $name} = $a; }
+        else { push(@unknown, $a); }
+    }
+    return @unknown;              # anything returned is an error
+}
+
+package Shop;
+extends Web::Attrs;
+
+func home(scalar $self) str :Index { return "home"; }
+func item(scalar $self) :Path('item/(\d+)') :Index { return "item"; }</code></pre>
+
+            <p>Attributes mean nothing to the language. Before <code>main</code> runs, in source order, each attributed function's package is asked through <code>PACKAGE-&gt;MODIFY_CODE_ATTRIBUTES(NAME, CODEREF, ATTRIBUTES...)</code>, a method found by inheritance (called as a function in package <code>main</code>). Each attribute arrives as the text that was written.</p>
+            <ul>
+                <li>The list the handler returns is the attributes it does not know. Any such attribute, or a package without a handler, stops the program before <code>main</code> with "Invalid CODE attribute(s): ..." naming the function. A misspelt attribute is never ignored.</li>
+                <li>The argument of <code>:Name(ARGUMENT)</code> is raw text on one line, directly after the name, with balanced parentheses.</li>
+                <li>Attributes work in programs, shared libraries, static libraries and module objects (<code>-M</code>), compiled and in <code>strada-interp</code>.</li>
+                <li>Differences from Perl: the handler also gets the function's name; attributes go after the signature (Perl's position, before the parameters, is a parse error); there are no built-in attributes and none on variables or anonymous functions.</li>
+                <li>A program without attributes compiles to exactly the C it did before.</li>
+            </ul>
+            <p>A framework can spare its users the <code>extends</code> line: see <a href="reference.html#import-hook">the <code>import</code> hook</a>.</p>
+
             <h2>Calling Functions in Current Package</h2>
 
             <p>When working inside a <code>package</code>, use <code>::func()</code> to call other functions in the same package without repeating the package name:</p>

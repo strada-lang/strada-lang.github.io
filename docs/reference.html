@@ -727,7 +727,7 @@
             <p>The plain <code>use</code> statement auto-detects a precompiled sibling artifact (<code>.o</code> preferred over <code>.so</code>) next to the <code>.strada</code> source, with an mtime freshness check. Falls back to source inlining when the artifact is stale or missing.</p>
             <pre><code><span class="keyword">use</span> lib <span class="string">"lib"</span>;
 <span class="keyword">use</span> JSON;                       <span class="comment"># picks up lib/JSON.o (or .so) if present</span>
-<span class="keyword">use</span> MyMod qw(a b);              <span class="comment"># runs MyMod's import(str $pkg, array @list) with @list = ("a", "b")</span>
+<span class="keyword">use</span> MyMod qw(a b);              <span class="comment"># calls MyMod::import(PACKAGE, "a", "b"), PACKAGE = the package this line is in</span>
 
 <span class="comment"># Explicit forms — useful when no .strada is alongside the artifact:</span>
 <span class="func">import_lib</span> <span class="string">"JSON.so"</span>;          <span class="comment"># Runtime loading (dlopen)</span>
@@ -736,6 +736,17 @@
 
 <span class="comment"># Functions are available with namespace syntax:</span>
 <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$json</span> = <span class="type">JSON</span>::<span class="func">encode</span>(\<span class="sigil">%data</span>);</code></pre>
+            <h4 id="import-hook">The <code>import</code> Hook</h4>
+            <p><code>use Mod LIST;</code> calls <code>Mod::import(PACKAGE, LIST)</code> when the module defines <code>import</code>. PACKAGE is the package the <code>use</code> line is in, so a module can act on whoever uses it:</p>
+            <pre><code>package Framework;
+func import(str $pkg, hash %options) void {
+    inherit($pkg, "Framework::Base");      # every user becomes a subclass
+}
+
+package Page;
+use Framework (redirect =&gt; 1, mapping =&gt; { admin =&gt; "Admin::Page" });</code></pre>
+            <p>The call is made where the <code>use</code> line is written, in order with the file's <code>BEGIN</code> blocks and <a href="functions.html#attributes">function attributes</a>, once for every <code>use</code>, in programs, shared libraries and module objects, compiled and in <code>strada-interp</code>. <code>use Mod (LIST);</code> passes any expressions, <code>use Mod qw(a b);</code> the words, <code>use Mod;</code> the package alone, and <code>use Mod ();</code> calls nothing. Until 2026-12-24 <code>import</code> was called once per module, with the module's own name.</p>
+
 
             <h4>Library Compilation</h4>
             <p>Compile Strada modules as reusable artifacts:</p>

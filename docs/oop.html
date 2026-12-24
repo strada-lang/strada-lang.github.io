@@ -700,6 +700,18 @@
                 <p>Both styles produce the same blessed hash references at runtime. You can mix and match freely.</p>
             </div>
 
+            <h2 id="attributes">Attributes on Methods</h2>
+
+            <p>A base class can give meaning to labels on its subclasses' methods, such as which methods are web endpoints. The handler, <code>MODIFY_CODE_ATTRIBUTES</code>, is an ordinary method, so subclasses inherit it:</p>
+
+            <pre><code>package Shop;
+extends Web::Attrs;                 # defines MODIFY_CODE_ATTRIBUTES
+
+func home(scalar $self) str :Index { return "home"; }
+func item(scalar $self) :Path('item/(\d+)') { return "item"; }</code></pre>
+
+            <p>See <a href="functions.html#attributes">Function Attributes</a> for the handler and the rules, and <a href="reference.html#import-hook">the <code>import</code> hook</a> for making a class a subclass from its <code>use</code> line alone.</p>
+
             <h2>Best Practices</h2>
 
             <div class="info-box">

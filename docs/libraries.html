@@ -320,6 +320,7 @@ make libs      <span class="comment"># Build all libraries</span></code></pre>
             <pre><code><span class="comment"># Create archive with bundled runtime</span>
 ./strada --static-lib lib/MathLib.strada
 mv MathLib.a lib/</code></pre>
+            <p>When the library's modules were built as objects first (<code>strada -M</code>), <code>--static-lib</code> bundles them, and a program that links the archive gets all of them, also the ones reached only through <code>use</code> (a plugin that registers itself, a class with attributed functions).</p>
 
             <div class="info-box">
                 <strong>Runtime bundling:</strong> Archives created with <code>--static-lib</code> include the Strada runtime (<code>strada_runtime.o</code>). When you import an archive, the compiler automatically skips linking the runtime separately to avoid duplicate symbols.
@@ -579,9 +580,10 @@ make libs</code></pre>
                     <tr><td><code>Encode</code>, <code>MIME::Base64</code></td><td>Byte strings against character strings, as in Perl</td></tr>
                     <tr><td><code>Time::Local</code>, <code>Time::Piece</code>, <code>Time::Seconds</code></td><td><code>Time::Piece</code> objects compare, subtract and stringify through <code>use overload</code>; <code>strptime</code> is a port of Perl's parser</td></tr>
                     <tr><td><code>Text::Wrap</code>, <code>Term::ANSIColor</code></td><td>Settings as in Perl: <code>$Text::Wrap::columns = 60;</code></td></tr>
-                    <tr><td><code>IO::Socket</code>, <code>IO::Socket::INET</code>, <code>IO::Socket::UNIX</code></td><td>TCP and Unix stream sockets. <code>read</code> / <code>sysread</code> / <code>recv</code> are replaced by <code>read_bytes(N)</code> / <code>read_some(N)</code></td></tr>
+                    <tr><td><code>IO::Socket</code>, <code>IO::Socket::INET</code>, <code>IO::Socket::UNIX</code></td><td>TCP and Unix stream sockets. <code>read</code> / <code>sysread</code> / <code>recv</code> take the buffer by reference (<code>$sock-&gt;read(\$buf, LEN [, OFFSET])</code>); <code>read_bytes(N)</code> / <code>read_some(N)</code> return the data</td></tr>
                     <tr><td><code>IO::Socket::INET</code> with <code>Proto =&gt; "udp"</code></td><td>UDP sockets: <code>send</code>, <code>send_to(DATA, HOST, PORT)</code>, <code>my ($data, $host, $port) = $sock-&gt;recv_from(MAXLEN)</code></td></tr>
                     <tr><td><code>IO::Select</code></td><td><code>can_read(SECONDS)</code>, <code>can_write</code>, <code>add</code>, <code>remove</code>, <code>IO::Select::select</code>, over sockets, filehandles and descriptors</td></tr>
+                    <tr><td><code>IO::Socket::SSL</code></td><td>TLS client sockets, a subset of Perl's module: <code>IO::Socket::SSL-&gt;new(PeerAddr =&gt; HOST, PeerPort =&gt; 443)</code>, then the <code>IO::Socket</code> methods. Needs OpenSSL</td></tr>
                     <tr><td><code>Logger</code></td><td>Levelled logging (a Strada module; Perl has no core equivalent)</td></tr>
                 </tbody>
             </table>
@@ -593,8 +595,8 @@ make libs</code></pre>
                     <tr><th>Module</th><th>What it does</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td><code>HTTP::Server</code></td><td>A small single-process HTTP/1.1 server: routes with <code>:name</code> and <code>*rest</code>, static files, keep-alive, chunked request bodies, size limits. No TLS; one handler runs at a time. For production use Cannoli</td></tr>
-                    <tr><td><code>WebSocket</code></td><td>RFC 6455: server side through <code>HTTP::Server</code>'s <code>websocket</code> routes, and <code>WebSocket::Client::connect("ws://...")</code>. No <code>wss://</code></td></tr>
+                    <tr><td><code>HTTP::Server</code></td><td>A small single-process HTTP/1.1 server: routes with <code>:name</code> and <code>*rest</code>, static files, keep-alive, chunked request bodies, size limits. One handler runs at a time. HTTPS: <code>HTTP::Server::TLS-&gt;new(Port =&gt; 8443, Cert =&gt; FILE, Key =&gt; FILE)</code> returns the same kind of server (needs OpenSSL). Under Cannoli the same routes answer through <code>$app-&gt;cannoli_dispatch($c)</code>; for production load use Cannoli</td></tr>
+                    <tr><td><code>WebSocket</code></td><td>RFC 6455: server side through <code>HTTP::Server</code>'s <code>websocket</code> routes, and <code>WebSocket::Client::connect("ws://...")</code>. <code>wss://</code>: server side through <code>HTTP::Server::TLS</code>, client side with <code>WebSocket::Client::connect_over(SOCKET, HOST, PATH)</code> over an <code>IO::Socket::SSL</code> socket</td></tr>
                     <tr><td><code>XML</code></td><td><code>XML::parse</code> into a tree (errors carry line and column), <code>find</code>, <code>at("a/b")</code>, CSS-like <code>select</code>, editing, <code>to_string</code>. No entity is expanded, so untrusted input is safe to parse</td></tr>
                     <tr><td><code>HTML</code></td><td><code>HTML::parse</code> never fails on real-world HTML (unclosed tags, unquoted attributes, named entities) and returns the same nodes as <code>XML</code>; <code>HTML::to_html</code> writes them back</td></tr>
                 </tbody>
