@@ -100,6 +100,8 @@ cd cannoli
 </pre>
             <p><code>Cannoli::App::run</code> listens on port 8080 with five workers unless told otherwise. <code>Cannoli::App::configure($app, "cannoli.conf")</code> before <code>run</code> loads a configuration file. See <a href="applications.html">Writing Applications</a>.</p>
 
+            <p>For a larger application, <a href="../gelato.html">Gelato</a> is a web framework that runs on Cannoli as a handler library: its pages are functions of classes, found by the request path.</p>
+
             <h2>A first configuration file</h2>
 <pre lang="ini">
 # cannoli.conf

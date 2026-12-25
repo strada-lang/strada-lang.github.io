@@ -60,6 +60,7 @@
             <h3>Strada</h3>
             <ul>
                 <li><a href="../index.html">Documentation</a></li>
+                <li><a href="../gelato.html">Gelato Web Framework</a></li>
                 <li><a href="../forma.html">Forma Templates</a></li>
                 <li><a href="../dbi.html">DBI Database Interface</a></li>
                 <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>
@@ -160,6 +161,8 @@ strada --shared hello.strada -o hello.so &amp;&amp; cannoli --library hello.so  
 ./build_test.sh /path/to/myapp.strada    <span class="comment"> # builds /tmp/myapp (unoptimized; STRADA_TEST_FLAGS=&quot;&quot; builds optimized)</span>
 /tmp/myapp -p 3000                       <span class="comment"> # accepts -p, -h, -w, --fastcgi, --socket</span></code></pre>
             <p><code>Cannoli::App::run</code> listens on port 8080 with five workers unless told otherwise. <code>Cannoli::App::configure($app, "cannoli.conf")</code> before <code>run</code> loads a configuration file. See <a href="applications.html">Writing Applications</a>.</p>
+
+            <p>For a larger application, <a href="../gelato.html">Gelato</a> is a web framework that runs on Cannoli as a handler library: its pages are functions of classes, found by the request path.</p>
 
             <h2 id="a-first-configuration-file">A first configuration file</h2>
 <pre><code><span class="comment"># cannoli.conf</span>

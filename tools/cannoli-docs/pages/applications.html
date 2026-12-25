@@ -3,6 +3,10 @@
 
             <p>An application is a Strada program that creates a <code>Cannoli::App</code>, registers routes and calls <code>run</code>. It is compiled together with Cannoli's sources (<code>./build_test.sh myapp.strada</code> in a Cannoli checkout, see <a href="getting-started.html">Getting Started</a>). The same request object is available to <a href="libraries.html">handler libraries</a> loaded into the stock server, so most of this page applies to them too.</p>
 
+            <div class="tip">
+                <strong>Without a route table:</strong> <a href="../gelato.html">Gelato</a> is a web framework that runs on Cannoli and finds pages by class and function names. It comes with its own sessions, form tokens and static files.
+            </div>
+
             <h2>Routes</h2>
 <pre lang="strada">
 func main() int {

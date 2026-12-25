@@ -122,6 +122,7 @@ def sidebar(active):
     s.append('            <h3>Strada</h3>')
     s.append('            <ul>')
     s.append('                <li><a href="../index.html">Documentation</a></li>')
+    s.append('                <li><a href="../gelato.html">Gelato Web Framework</a></li>')
     s.append('                <li><a href="../forma.html">Forma Templates</a></li>')
     s.append('                <li><a href="../dbi.html">DBI Database Interface</a></li>')
     s.append('                <li><a href="https://github.com/strada-lang/cannoli">Cannoli on GitHub</a></li>')
