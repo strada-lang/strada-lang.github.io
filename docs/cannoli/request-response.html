@@ -115,6 +115,7 @@
                     <tr><td><code>redirect($url, $code)</code></td><td>A redirect (302 unless <code>$code</code> says otherwise)</td></tr>
                     <tr><td><code>error($code, $msg)</code>, <code>not_found($msg)</code>, <code>bad_request($msg)</code></td><td>An error page</td></tr>
                     <tr><td><code>sendfile($path)</code></td><td>Send a file (with its type; large files stream from disk)</td></tr>
+                    <tr><td><code>send_file_range($path, $offset, $length)</code></td><td>The body is that part of a file (the whole file without <code>$offset</code> and <code>$length</code>), sent from disk with a <code>Content-Length</code> and never whole in memory. Status, type and headers stay yours: set 206 and <code>Content-Range</code> for a part. Returns 0 when the file or the range is not there</td></tr>
                     <tr><td><code>set_cookie(...)</code>, <code>expire_cookie($name)</code></td><td>Cookies</td></tr>
                     <tr><td><code>session_*()</code>, <code>flash*()</code></td><td><a href="applications.html#cookies-and-sessions">Sessions and flash messages</a></td></tr>
                     <tr><td><code>cors($origin)</code>, <code>handle_preflight($origin)</code></td><td>CORS headers; answer a preflight request</td></tr>

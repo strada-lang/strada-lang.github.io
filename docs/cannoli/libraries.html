@@ -76,6 +76,10 @@
 
             <p>A handler library is the quickest way to run an application. There is no <code>main</code> and no build of Cannoli: write a Strada file with a <code>cannoli_dispatch</code> function and point the server at it.</p>
 
+            <div class="tip">
+                <strong>A framework on top:</strong> <a href="../gelato.html">Gelato</a> is a web framework that runs as a handler library. Pages are functions of classes, found by the request path, with sessions, form tokens, static files and streaming responses.
+            </div>
+
             <h2 id="a-library">A library</h2>
 <pre><code><span class="comment"># shop.strada</span>
 <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$g_greeting</span> = <span class="string">&quot;Hello&quot;</span>;

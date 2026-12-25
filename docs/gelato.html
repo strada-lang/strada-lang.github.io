@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gelato Web Framework - Strada Documentation</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav>
+        <a href="../index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="quickstart.html">QuickStart</a></li>
+            <li><a href="index.html">Docs</a></li>
+            <li><a href="reference.html">Reference</a></li>
+            <li><a href="https://github.com/strada-lang/strada-lang">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Getting Started</h3>
+            <ul>
+                <li><a href="quickstart.html">QuickStart</a></li>
+                <li><a href="index.html">Documentation</a></li>
+                <li><a href="repl.html">REPL & Scripting</a></li>
+                <li><a href="interpreter.html">Interpreter</a></li>
+                <li><a href="ai.html">AI Coding Tools</a></li>
+            </ul>
+            <h3>Language Guide</h3>
+            <ul>
+                <li><a href="basics.html">Language Basics</a></li>
+                <li><a href="types.html">Types & Variables</a></li>
+                <li><a href="functions.html">Functions</a></li>
+                <li><a href="control-flow.html">Control Flow</a></li>
+                <li><a href="oop.html">Object-Oriented Programming</a></li>
+                <li><a href="regex.html">Regular Expressions</a></li>
+            </ul>
+            <h3>Advanced</h3>
+            <ul>
+                <li><a href="memory.html">Memory Management</a></li>
+                <li><a href="debugging.html">Debugging</a></li>
+                <li><a href="async.html">Async/Await</a></li>
+                <li><a href="c-interop.html">C Interoperability</a></li>
+                <li><a href="libraries.html">Libraries Guide</a></li>
+                <li><a href="perl-integration.html">Perl Integration</a></li>
+            </ul>
+            <h3>Reference</h3>
+            <ul>
+                <li><a href="reference.html">Reference</a></li>
+                <li><a href="builtin-functions.html">Built-in Functions</a></li>
+                <li><a href="benchmarks.html">Benchmarks</a></li>
+                <li><a href="cannoli/index.html">Cannoli Web Framework</a></li>
+                <li><a href="gelato.html" class="active">Gelato Web Framework</a></li>
+                <li><a href="forma.html">Forma Template Engine</a></li>
+                <li><a href="dbi.html">DBI Database Interface</a></li>
+                <li><a href="nesso.html">Nesso ORM</a></li>
+                <li><a href="stradadoc.html">Documentation Tools</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <div class="breadcrumb">
+                <a href="../index.html">Home</a> / <a href="index.html">Docs</a> / Gelato Web Framework
+            </div>
+
+            <h1>Gelato <span>Web Framework</span></h1>
+            <p class="subtitle">Class-based URL dispatch for Strada: a path is answered by a function of a class.</p>
+
+            <h2 id="overview">Overview</h2>
+
+            <p>Gelato is a small web framework for Strada. There is no route table: a request path is found by class and function names. <code>/cart/add</code> is the function <code>add</code> of the class <code>Shop::cart</code>, and a function answers a path only when it carries a dispatch attribute. Gelato is a port of the dispatcher of the Perl framework <a href="https://metacpan.org/dist/Drogo">Drogo</a>, with the same rules, and adds sessions, form tokens, static files and streaming.</p>
+
+            <div class="card-grid">
+
+                <div class="card"><h4>Paths are classes</h4><p>A directory of modules is a tree of pages. Classes subclass each other, so a guard or an error page is written once.</p></div>
+
+                <div class="card"><h4>Two servers</h4><p>The same application runs as a <a href="cannoli/index.html">Cannoli</a> handler library and on Strada's own <code>HTTP::Server</code>.</p></div>
+
+                <div class="card"><h4>Batteries</h4><p>Sessions (files, a database, your own store), form tokens, cookies, static files with ranges, streaming responses.</p></div>
+
+                <div class="card"><h4>Testable in memory</h4><p><code>App-&gt;handler("uri" =&gt; "/x")</code> runs a request without a server and returns status, headers and output.</p></div>
+
+            </div>
+
+            <p>The source, tests and two complete example applications are at <a href="https://github.com/strada-lang/gelato">github.com/strada-lang/gelato</a>.</p>
+
+            <h2 id="quick-start">Quick Start</h2>
+
+            <p>An application is a class with <code>use Gelato::Dispatch;</code>. Each page is a function with an attribute after its parameter list:</p>
+
+            <pre><code><span class="keyword">package</span> <span class="type">Example::App</span>;
+<span class="keyword">use</span> Gelato;
+<span class="keyword">use</span> <span class="type">Gelato::Dispatch</span>;
+
+<span class="keyword">func</span> <span class="func">primary</span>(<span class="type">scalar</span> <span class="sigil">$self</span>) <span class="keyword">:Index</span> {                          <span class="comment"># /</span>
+    <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">print</span>(<span class="string">&quot;Welcome!&quot;</span>);
+}
+
+<span class="keyword">func</span> <span class="func">foo</span>(<span class="type">scalar</span> <span class="sigil">$self</span>) <span class="keyword">:Action</span> {                             <span class="comment"># /foo?stuff=1</span>
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$stuff</span> = <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">param</span>(<span class="string">&quot;stuff&quot;</span>);
+    <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">print</span>(<span class="string">&quot;Howdy: &quot;</span> . <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">escape_html</span>(<span class="sigil">$stuff</span>));
+}
+
+<span class="keyword">func</span> <span class="func">moo</span>(<span class="type">scalar</span> <span class="sigil">$self</span>) <span class="keyword">:ActionMatch</span> {                        <span class="comment"># /moo/whatever</span>
+    <span class="keyword">my</span> <span class="type">array</span> <span class="sigil">@args</span> = <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">matches</span>();
+    <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">print</span>(<span class="string">&quot;Howdy: &quot;</span> . <span class="sigil">$args</span>[<span class="number">0</span>]);
+}
+
+<span class="keyword">func</span> <span class="func">beavers</span>(<span class="type">scalar</span> <span class="sigil">$self</span>) <span class="keyword">:ActionRegex</span>(<span class="string">&#x27;king/(.*)/snake/(.*)&#x27;</span>) {
+    <span class="keyword">my</span> <span class="type">array</span> <span class="sigil">@args</span> = <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">matches</span>();
+    <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">print</span>(<span class="string">&quot;roar: &quot;</span> . <span class="sigil">$args</span>[<span class="number">0</span>] . <span class="string">&quot;, &quot;</span> . <span class="sigil">$args</span>[<span class="number">1</span>]);
+}
+
+<span class="keyword">func</span> <span class="func">daily</span>(<span class="type">scalar</span> <span class="sigil">$self</span>) <span class="keyword">:Path</span>(<span class="string">&#x27;reports/daily&#x27;</span>) {            <span class="comment"># /reports/daily</span>
+    <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">print</span>(<span class="string">&quot;daily report&quot;</span>);
+}</code></pre>
+
+            <p>Serve it from Cannoli as a handler library:</p>
+
+            <pre><code><span class="comment"># strada --shared -L /path/to/gelato/lib -L lib app.strada -o app.so</span>
+<span class="comment"># cannoli --library ./app.so --dev -p 8080</span>
+<span class="keyword">use</span> Gelato;
+<span class="keyword">use</span> <span class="type">Gelato::Server::Cannoli</span>;
+<span class="keyword">use</span> <span class="type">Example::App</span>;
+
+<span class="keyword">func</span> <span class="func">cannoli_dispatch</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">str</span> {
+    <span class="keyword">return</span> <span class="type">Gelato::Server::Cannoli::dispatch</span>(<span class="sigil">$c</span>, <span class="string">&quot;Example::App&quot;</span>);
+}</code></pre>
+
+            <p>or as a program with its own server:</p>
+
+            <pre><code><span class="keyword">use</span> <span class="type">HTTP::Server</span>;
+<span class="keyword">use</span> Gelato;
+<span class="keyword">use</span> <span class="type">Gelato::Server::HTTPServer</span>;
+<span class="keyword">use</span> <span class="type">Example::App</span>;
+
+<span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$srv</span> = <span class="type">HTTP::Server</span>-&gt;<span class="func">new</span>(<span class="string">&quot;Port&quot;</span> =&gt; <span class="number">8080</span>);
+    <span class="type">Gelato::Server::HTTPServer::mount</span>(<span class="sigil">$srv</span>, <span class="string">&quot;Example::App&quot;</span>);
+    <span class="sigil">$srv</span>-&gt;<span class="func">run</span>();
+    <span class="keyword">return</span> <span class="number">0</span>;
+}</code></pre>
+
+            <p>or run a request in memory, for a test:</p>
+
+            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$r</span> = <span class="type">Example::App</span>-&gt;<span class="func">handler</span>(<span class="string">&quot;uri&quot;</span> =&gt; <span class="string">&quot;/foo&quot;</span>, <span class="string">&quot;args&quot;</span> =&gt; <span class="string">&quot;stuff=1&quot;</span>);
+<span class="func">say</span>(<span class="sigil">$r</span>-&gt;{<span class="string">&quot;status&quot;</span>} . <span class="string">&quot; &quot;</span> . <span class="sigil">$r</span>-&gt;{<span class="string">&quot;output&quot;</span>});</code></pre>
+
+            <div class="tip">
+                &lt;strong&gt;Needs:&lt;/strong&gt; a Strada with function attributes and the &lt;code&gt;import&lt;/code&gt; hook (2026-12-24 or later). No trailing comma is allowed before the &lt;code&gt;)&lt;/code&gt; of a call.
+            </div>
+
+            <h2 id="how-a-path-finds-its-function">How a Path Finds Its Function</h2>
+
+            <table>
+                <thead><tr><th>Attribute</th><th>Answers</th><th><code>matches()</code></th></tr></thead>
+                <tbody>
+
+                    <tr><td><code>:Index</code></td><td>the class's own path with a trailing slash: <code>/</code>, <code>/cart/</code></td><td></td></tr>
+
+                    <tr><td><code>:Action</code></td><td>the function's name: <code>/cart/add</code></td><td></td></tr>
+
+                    <tr><td><code>:ActionMatch</code></td><td>the name and anything below it: <code>/moo/a/b</code></td><td>the components after the name</td></tr>
+
+                    <tr><td><code>:ActionRegex('...')</code></td><td>what is left of the path, when the pattern matches it</td><td>the captures</td></tr>
+
+                    <tr><td><code>:Path('a/b')</code></td><td>exactly that text below the class</td><td></td></tr>
+
+                </tbody>
+            </table>
+
+            <p>The rules, in order:</p>
+
+            <ol>
+                <li>A <code>mapping</code> prefix replaces the class (see Parameters).</li>
+                <li><code>/a/b/c</code> looks for a function <code>c</code> with an attribute in <code>App::a::b</code>; an empty last component is that class's <code>:Index</code> function.</li>
+                <li>Otherwise, if <code>App::a::b::c</code> is a dispatch class, its <code>:Index</code> function.</li>
+                <li>Otherwise walk back from the deepest class to the root, offering the trailing components to the <code>:ActionMatch</code>, <code>:ActionRegex</code> and <code>:Path</code> functions of each class.</li>
+                <li>Otherwise the root class's <code>bad_dispatch</code>, or a plain <code>404 Not Found</code> when it has none.</li>
+            </ol>
+
+            <p>A class below the root is a module that extends it: <code>package Shop::cart; use Shop; extends Shop;</code>. Attributes belong to the class they are written in; methods such as <code>init</code>, <code>error</code> and <code>bad_dispatch</code> are inherited. A function without an attribute is never reachable from a URL.</p>
+
+            <p>In <code>bad_dispatch</code>, <code>$self-&gt;r()-&gt;dispatch_error()</code> says what was looked for and not found, which names the usual mistakes: a function without an attribute, a module no <code>use</code> line loads, a class that does not extend a dispatch class.</p>
+
+            <h2 id="the-life-of-a-request">The Life of a Request</h2>
+
+            <p><code>init</code>, <code>before_action</code>, the action, the response is sent, <code>cleanup</code>. All but the action are optional methods of the class.</p>
+
+            <ul>
+                <li>An exception goes to the class's <code>error</code> method, which writes the answer: <code>$self-&gt;r()-&gt;get_error()</code> has the exception, <code>error_trace()</code> where it was thrown. Without an <code>error</code> method the answer is a bare 500.</li>
+                <li><code>$self-&gt;r()-&gt;detach()</code> ends the action there; what was printed is the response.</li>
+                <li><code>before_action</code> runs before every action of its class and the classes below it. If it calls <code>detach()</code>, what it printed is the response and the action does not run.</li>
+            </ul>
+
+            <pre><code><span class="keyword">package</span> <span class="type">Shop::admin</span>;
+<span class="keyword">use</span> Shop;
+<span class="keyword">extends</span> Shop;
+
+<span class="keyword">func</span> <span class="func">before_action</span>(<span class="type">scalar</span> <span class="sigil">$self</span>) {
+    <span class="keyword">return</span> <span class="keyword">if</span> <span class="sigil">$self</span>-&gt;<span class="func">user</span>() eq <span class="string">&quot;admin&quot;</span>;
+
+    <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">status</span>(<span class="number">403</span>);
+    <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">print</span>(<span class="string">&quot;Admins only&quot;</span>);
+    <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">detach</span>();
+}
+
+<span class="keyword">func</span> <span class="func">home</span>(<span class="type">scalar</span> <span class="sigil">$self</span>) <span class="keyword">:Index</span> { ... }       <span class="comment"># no guard line needed</span>
+<span class="keyword">func</span> <span class="func">reset</span>(<span class="type">scalar</span> <span class="sigil">$self</span>) <span class="keyword">:Action</span> { ... }</code></pre>
+
+            <h2 id="request-and-response">Request and Response</h2>
+
+            <p>Everything is on <code>$self-&gt;r()</code>:</p>
+
+            <table>
+                <thead><tr><th>Request</th><th></th></tr></thead>
+                <tbody>
+
+                    <tr><td><code>param("name")</code></td><td>a query or form parameter; the list of values when the name repeats</td></tr>
+
+                    <tr><td><code>field("name")</code></td><td>one trimmed value, <code>""</code> when it was not sent</td></tr>
+
+                    <tr><td><code>param_hash()</code></td><td>all parameters as a hash reference</td></tr>
+
+                    <tr><td><code>matches()</code></td><td>the path components or regex captures (see above)</td></tr>
+
+                    <tr><td><code>request_method()</code>, <code>is_post()</code>, <code>is_get()</code></td><td>the method</td></tr>
+
+                    <tr><td><code>uri()</code>, <code>header_in("Name")</code>, <code>remote_addr()</code>, <code>request_body()</code></td><td>the rest of the request</td></tr>
+
+                    <tr><td><code>cookie()-&gt;read()</code></td><td>the cookies, by name: <code>$cookies{"theme"}-&gt;value()</code></td></tr>
+
+                </tbody>
+            </table>
+
+            <table>
+                <thead><tr><th>Response</th><th></th></tr></thead>
+                <tbody>
+
+                    <tr><td><code>print(...)</code></td><td>add to the body</td></tr>
+
+                    <tr><td><code>status(404)</code></td><td>the status (200 unless set)</td></tr>
+
+                    <tr><td><code>header("text/plain")</code></td><td>the content type (<code>text/html</code> unless set)</td></tr>
+
+                    <tr><td><code>header_set("Name", "value")</code>, <code>header_add(...)</code></td><td>a header; <code>header_add</code> keeps earlier values</td></tr>
+
+                    <tr><td><code>redirect($url [, $status])</code></td><td>a redirect (303) and the action ends</td></tr>
+
+                    <tr><td><code>cookie()-&gt;set("-name" =&gt; "a", "-value" =&gt; "b", "-expires" =&gt; "+1h")</code></td><td>a cookie</td></tr>
+
+                    <tr><td><code>escape_html($text)</code></td><td>text made safe for HTML</td></tr>
+
+                    <tr><td><code>send_file($path [, $type])</code></td><td>a file as the response</td></tr>
+
+                    <tr><td><code>start_stream([$type])</code></td><td>send the response as it is produced</td></tr>
+
+                    <tr><td><code>detach()</code></td><td>end the action now</td></tr>
+
+                </tbody>
+            </table>
+
+            <p>A header name or value with a line break in it is refused (the action dies), so text from a request cannot add headers to a response.</p>
+
+            <h2 id="parameters">Parameters</h2>
+
+            <p>Parameters go on the <code>use</code> line of the root class:</p>
+
+            <pre><code><span class="keyword">use</span> <span class="type">Gelato::Dispatch</span> (
+    auto_redirect =&gt; <span class="number">1</span>,
+    static        =&gt; { <span class="string">&quot;assets&quot;</span> =&gt; <span class="string">&quot;public&quot;</span> },
+    session       =&gt; <span class="number">1</span>,
+    csrf          =&gt; <span class="number">1</span>
+);</code></pre>
+
+            <table>
+                <thead><tr><th>Parameter</th><th>What it does</th></tr></thead>
+                <tbody>
+
+                    <tr><td><code>mapping =&gt; { "blog" =&gt; "Other::Class" }</code></td><td>hands that part of the tree to another class</td></tr>
+
+                    <tr><td><code>app_path =&gt; "/shop"</code></td><td>a prefix taken off the path before dispatching</td></tr>
+
+                    <tr><td><code>auto_redirect =&gt; 1</code></td><td><code>/cart</code> is redirected to <code>/cart/</code> when <code>/cart/</code> is an index</td></tr>
+
+                    <tr><td><code>static =&gt; { "assets" =&gt; "public" }</code></td><td>serves the files of a directory; <code>root</code>, <code>static_max_age</code>, <code>static_hooks</code> go with it</td></tr>
+
+                    <tr><td><code>session =&gt; 1</code> or <code>{ ... }</code></td><td>sessions</td></tr>
+
+                    <tr><td><code>csrf =&gt; 1</code>, <code>csrf_exempt =&gt; ["api/hooks"]</code></td><td>form tokens</td></tr>
+
+                    <tr><td><code>debug =&gt; 1</code></td><td>development mode</td></tr>
+
+                </tbody>
+            </table>
+
+            <h2 id="sessions">Sessions</h2>
+
+            <pre><code><span class="keyword">use</span> <span class="type">Gelato::Dispatch</span> (session =&gt; <span class="number">1</span>);
+
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$s</span> = <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">session</span>();
+<span class="sigil">$s</span>-&gt;<span class="func">set</span>(<span class="string">&quot;cart&quot;</span>, [<span class="string">&quot;pen&quot;</span>, <span class="string">&quot;ink&quot;</span>]);       <span class="comment"># the browser gets its cookie now</span>
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$cart</span> = <span class="sigil">$s</span>-&gt;<span class="func">get</span>(<span class="string">&quot;cart&quot;</span>);     <span class="comment"># on a later request</span>
+<span class="sigil">$s</span>-&gt;<span class="func">remove</span>(<span class="string">&quot;cart&quot;</span>);
+<span class="sigil">$s</span>-&gt;<span class="func">regenerate</span>();   <span class="sigil">$s</span>-&gt;<span class="func">owner</span>(<span class="string">&quot;ada&quot;</span>);  <span class="comment"># at sign-in: new id, and whose it is</span>
+<span class="sigil">$s</span>-&gt;<span class="func">destroy</span>();                         <span class="comment"># sign out</span></code></pre>
+
+            <p>The browser holds only an id (the cookie <code>gelato_session</code>: 48 random hex digits, HttpOnly, SameSite=Lax); the data stays on the server. A browser gets an id the first time something is set, so a visitor who only reads has no session. A session lives <code>ttl</code> seconds (a week) after its last save and is renewed while it is used. Values are what JSON holds: strings, numbers, arrays, hashes.</p>
+
+            <p><code>session =&gt; { store =&gt; ..., ttl =&gt; SECONDS, cookie =&gt; "name", secure =&gt; 1 }</code> sets it up:</p>
+
+            <table>
+                <thead><tr><th>Store</th><th>Where the data is</th></tr></thead>
+                <tbody>
+
+                    <tr><td><code>Gelato::Session::File-&gt;new(dir =&gt; "var/sessions")</code></td><td>one file a session. The default, in a private directory under <code>$TMPDIR</code>; works under every server</td></tr>
+
+                    <tr><td><code>Gelato::Session::DBI-&gt;new(connect =&gt; FUNCTION)</code></td><td>a table of a database, through <a href="dbi.html">DBI</a></td></tr>
+
+                    <tr><td><code>Gelato::Session::Custom-&gt;new(load =&gt; ..., save =&gt; ..., remove =&gt; ...)</code></td><td>whatever your three functions talk to</td></tr>
+
+                    <tr><td><code>Gelato::Session::Memory-&gt;new()</code></td><td>a hash of the process: tests, and a one-process server</td></tr>
+
+                </tbody>
+            </table>
+
+            <p>With a database, <code>$s-&gt;owner("ada")</code> is a plain column, so <code>$s-&gt;store()-&gt;remove_owned("ada")</code> ends all of a person's sessions in one statement (when the password changes, say).</p>
+
+            <h2 id="form-tokens">Form Tokens</h2>
+
+            <pre><code><span class="keyword">use</span> <span class="type">Gelato::Dispatch</span> (csrf =&gt; <span class="number">1</span>);
+
+<span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">print</span>(<span class="string">&quot;&lt;form method=\&quot;post\&quot; action=\&quot;/save\&quot;&gt;&quot;</span> . <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">csrf_field</span>() . <span class="string">&quot;...&lt;/form&gt;&quot;</span>);</code></pre>
+
+            <p>Another site can make a visitor's browser send a form to yours, cookies included. With <code>csrf =&gt; 1</code> a POST, PUT, PATCH or DELETE is answered 403 unless it carries this browser's token: the form field that <code>csrf_field()</code> writes, or the header <code>X-CSRF-Token</code> with <code>csrf_token()</code>. <code>csrf_exempt</code> lists path prefixes that are not checked (an API that other programs call with their own credentials), and a class's own <code>csrf_failed</code> method replaces the 403 page.</p>
+
+            <h2 id="files">Files</h2>
+
+            <pre><code><span class="keyword">use</span> <span class="type">Gelato::Dispatch</span> (static =&gt; { <span class="string">&quot;assets&quot;</span> =&gt; <span class="string">&quot;public&quot;</span>, <span class="string">&quot;favicon.ico&quot;</span> =&gt; <span class="string">&quot;public/favicon.ico&quot;</span> });</code></pre>
+
+            <p><code>/assets/css/site.css</code> is then <code>public/css/site.css</code>; a request for a directory gets its <code>index.html</code>.</p>
+
+            <ul>
+                <li>Responses carry <code>Last-Modified</code> and an <code>ETag</code> and answer <code>If-None-Match</code> and <code>If-Modified-Since</code> with 304. <code>static_max_age =&gt; SECONDS</code> adds <code>Cache-Control</code>.</li>
+                <li><code>Range: bytes=A-B</code> is answered 206 with that part, so downloads resume and players seek.</li>
+                <li>Refused, as a 404: a path component that is <code>..</code> or starts with a dot (<code>.git</code>, <code>.env</code>), anything outside the directory once symbolic links are followed, anything that is not a regular file.</li>
+                <li>A file is sent without <code>init</code>, <code>before_action</code> and the form token check; <code>static_hooks =&gt; 1</code> runs them for files too, so a guard there covers the files.</li>
+                <li>A large file is never whole in memory. Under Cannoli it is sent from disk with a <code>Content-Length</code>.</li>
+            </ul>
+
+            <p>From an action, <code>$self-&gt;r()-&gt;send_file($path)</code> sends one file with the same headers. For a path that comes from a request, find the file with <code>Gelato::Static::resolve($directory, $requested)</code>, which applies the rules above.</p>
+
+            <h2 id="streaming">Streaming</h2>
+
+            <p>An ordinary action prints into a buffer and the response goes out when the action returns. To send it as it is produced:</p>
+
+            <pre><code><span class="keyword">func</span> <span class="func">export</span>(<span class="type">scalar</span> <span class="sigil">$self</span>) <span class="keyword">:Action</span> {
+    <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">header_set</span>(<span class="string">&quot;Cache-Control&quot;</span>, <span class="string">&quot;no-store&quot;</span>);
+    <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">start_stream</span>(<span class="string">&quot;text/csv&quot;</span>);       <span class="comment"># status and headers go out now</span>
+    <span class="keyword">while</span> (<span class="keyword">defined</span>(<span class="keyword">my</span> <span class="sigil">$row</span> = <span class="func">next_row</span>())) {
+        <span class="sigil">$self</span>-&gt;<span class="func">r</span>()-&gt;<span class="func">print</span>(<span class="sigil">$row</span>, <span class="string">&quot;\n&quot;</span>);          <span class="comment"># written to the client in this call</span>
+    }
+}</code></pre>
+
+            <p>Under Cannoli each <code>print</code> is one chunk of a chunked response and nothing is kept: 200 MB goes through without the server growing. A client that goes away ends the action quietly. <code>HTTP::Server</code> sends every response whole, so there the pieces are collected first: fine for tests and tools, not for large responses.</p>
+
+            <h2 id="routes-and-development-mode">Routes and Development Mode</h2>
+
+            <p><code>Gelato::routes_text("Shop")</code> lists every path of the application and what answers it:</p>
+
+            <pre><code>/                      Shop::home          Index
+/cart/add              Shop::cart::add     Action
+/orders/ ~ ^(\d+)$     Shop::orders::show  ActionRegex
+/assets/...            public              files</code></pre>
+
+            <p><code>use Gelato::Dispatch (debug =&gt; 1)</code> is for development: an exception is answered with a page that shows it, where it was thrown and the request; a path with no page is answered with what the dispatcher looked for and the routes. Both name internals, so it is not for a server strangers can reach.</p>
+
+            <h2 id="building-an-application">Building an Application</h2>
+
+            <p>One <code>strada</code> command builds a small application (see Quick Start). A larger one sets a few variables in its Makefile and includes <code>gelato.mk</code>:</p>
+
+            <pre><code>GELATO = /path/to/gelato
+APP    = shop
+include $(GELATO)/gelato.mk</code></pre>
+
+            <p>With modules in <code>lib/</code> and the entry files <code>app_cannoli.strada</code> and <code>app_http.strada</code> (either or both), that gives <code>make</code> (<code>build/shop.so</code> for Cannoli, <code>build/shop_http</code> with its own server), <code>make run</code> and <code>make clean</code>. Every module is compiled on its own, so a change to one page recompiles that page and links again, in about half a second.</p>
+
+            <p><code>examples/tracker</code> in the repository is a whole application built this way: an issue tracker in ten modules, with accounts and sessions in SQLite, an admin area behind a <code>before_action</code> guard, a JSON API and a streamed CSV export.</p>
+
+            <h2 id="coming-from-drogo">Coming from Drogo</h2>
+
+            <table>
+                <thead><tr><th>Perl (Drogo)</th><th>Strada (Gelato)</th></tr></thead>
+                <tbody>
+
+                    <tr><td><code>use Drogo::Dispatch( auto_redirect =&gt; 1 );</code></td><td><code>use Gelato::Dispatch (auto_redirect =&gt; 1);</code></td></tr>
+
+                    <tr><td><code>sub foo :Action { ... }</code></td><td><code>func foo(scalar $self) :Action { ... }</code></td></tr>
+
+                    <tr><td><code>use base 'Foo';</code></td><td><code>extends Foo;</code></td></tr>
+
+                    <tr><td><code>$self-&gt;r-&gt;print(...)</code></td><td><code>$self-&gt;r()-&gt;print(...)</code></td></tr>
+
+                    <tr><td><code>-name =&gt; 'a'</code> (cookies)</td><td><code>"-name" =&gt; "a"</code></td></tr>
+
+                    <tr><td><code>HTTP_NOT_FOUND</code></td><td><code>Gelato::Guts::HTTP_NOT_FOUND()</code></td></tr>
+
+                </tbody>
+            </table>
+
+            <p>The dispatch rules, the lifecycle and the <code>r()</code> methods are Drogo's, and Drogo's own tests were ported with it. Not ported: multipart uploads, the Nginx and PSGI server modules and <code>bin/drogo</code>. <code>error_stack</code> is always empty (the exception itself is in <code>get_error</code>).</p>
+
+            <div class="tip">
+                &lt;strong&gt;One request at a time per process.&lt;/strong&gt; The request state is process-global, as in Drogo. That fits Cannoli's preforked workers and &lt;code&gt;HTTP::Server&lt;/code&gt;; do not use Cannoli's &lt;code&gt;--loop-workers&lt;/code&gt; with slow streams.
+            </div>
+
+        </main>
+    </div>
+
+    <footer>
+        <p>Strada Programming Language &copy; 2026</p>
+    </footer>
+</body>
+</html>
