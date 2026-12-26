@@ -383,6 +383,24 @@ yes</code></pre>
     <span class="func">say</span>(<span class="type">Forma</span>::<span class="func">execute</span>(<span class="sigil">$compiled</span>, { <span class="string">"name"</span> =&gt; <span class="sigil">$name</span> }));
 }</code></pre>
 
+            <h2 id="builtin">Templates Inside the Program</h2>
+
+            <p>Templates are files, read when the program runs. If you prefer, <code>strada-forma</code> puts them into the program, so there is one file to install and no template can be missing. This is optional:</p>
+
+            <pre><code><span class="keyword">use</span> <span class="type">Forma</span>;
+<span class="comment">#ifdef BUILTIN_PAGES</span>
+<span class="keyword">use</span> <span class="type">Pages</span>;
+<span class="comment">#endif</span></code></pre>
+
+            <pre><code>strada-forma templates -o lib/Pages.strada
+strada -DBUILTIN_PAGES app.strada</code></pre>
+
+            <p>Without <code>-DBUILTIN_PAGES</code> the same program reads the directory, so a change to a template needs no compiling while you work on it. The rest of the program stays the same: <code>render_safe("page.html", ...)</code>, partials and layouts look in the program first, then in the directory.</p>
+
+            <p><code>strada-forma</code> checks every template first. A block that is not closed, a broken expression or a partial that does not exist stops the build. <code>strada-forma --check templates</code> only checks.</p>
+
+            <p>The templates are stored as text and parsed at their first use, as files are. Anyone who has the program can read them.</p>
+
             <h2>Using Forma with Cannoli</h2>
 
             <p>Cannoli has a template engine of its own, but a handler can use Forma as well:</p>
@@ -411,6 +429,8 @@ yes</code></pre>
                     <tr><td><code>render_with_layout($name, $layout, $vars)</code></td><td>A page inside a layout</td></tr>
                     <tr><td><code>include($name, $vars)</code>, <code>load($name)</code></td><td>Render a partial, or read a template's text</td></tr>
                     <tr><td><code>compile($text)</code>, <code>execute($compiled, $vars)</code></td><td>Parse once, run often</td></tr>
+                    <tr><td><code>add_template($name, $text)</code>, <code>has_template($name)</code></td><td>Give the program a template without a file, or ask for one</td></tr>
+                    <tr><td><code>check($text, $name)</code></td><td>Parse without rendering; throws on a mistake, returns the partials it names</td></tr>
                     <tr><td><code>set_cache($on)</code>, <code>clear_cache()</code></td><td>Keep parsed templates, or forget them</td></tr>
                     <tr><td><code>register_helper($name, $function)</code>, <code>unregister_helper($name)</code>, <code>has_helper($name)</code>, <code>list_helpers()</code></td><td>Your helpers</td></tr>
                     <tr><td><code>register_block_helper($name, $function)</code>, <code>unregister_block_helper($name)</code>, <code>has_block_helper($name)</code></td><td>Your block helpers</td></tr>
