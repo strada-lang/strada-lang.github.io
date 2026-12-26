@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GTK 4 (gtk4) — Strada UI</title>
+    <title>GTK 4 (StradaGUI::GTK4) — Strada UI</title>
     <meta name="description" content="Tutorial and how-to guide for building cross-platform GTK 4 desktop applications in Strada.">
     <link rel="stylesheet" href="../docs/style.css">
 </head>
@@ -69,7 +69,7 @@
             </table>
 
 <pre><code>cd strada-ui/gtk4
-make          <span class="comment"># builds gtk4.o and all examples</span>
+make          <span class="comment"># builds lib/StradaGUI/GTK4.o and all examples</span>
 make test     <span class="comment"># runs 28 automated GTK 4 tests</span>
 
 ./examples/hello
@@ -78,40 +78,40 @@ make test     <span class="comment"># runs 28 automated GTK 4 tests</span>
 
             <h2 id="tutorial">Tutorial: Your First GTK 4 App</h2>
 
-            <p>GTK 4 apps center around <code>GtkApplication</code>. Register an <code>activate</code> callback with <code>gtk4::application_on_activate</code>, construct your window and widgets inside it, call <code>gtk4::window_present($win)</code>, and run the loop with <code>gtk4::application_run($app)</code>.</p>
+            <p>GTK 4 apps center around <code>GtkApplication</code>. Register an <code>activate</code> callback with <code>StradaGUI::GTK4::application_on_activate</code>, construct your window and widgets inside it, call <code>StradaGUI::GTK4::window_present($win)</code>, and run the loop with <code>StradaGUI::GTK4::application_run($app)</code>.</p>
 
-<pre><code><span class="keyword">use</span> lib <span class="string">"/path/to/strada-ui/gtk4"</span>;
-<span class="keyword">use</span> gtk4;
+<pre><code><span class="keyword">use</span> lib <span class="string">"/path/to/strada-ui/lib"</span>;
+<span class="keyword">use</span> StradaGUI::GTK4;
 
 <span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
-    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$app</span> = gtk4::<span class="func">application_new</span>(<span class="string">"org.strada.hello"</span>, gtk4::<span class="func">APP_FLAGS_NON_UNIQUE</span>());
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$app</span> = StradaGUI::GTK4::<span class="func">application_new</span>(<span class="string">"org.strada.hello"</span>, StradaGUI::GTK4::<span class="func">APP_FLAGS_NON_UNIQUE</span>());
 
-    gtk4::<span class="func">application_on_activate</span>(<span class="sigil">$app</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$a</span>) <span class="type">void</span> {
-        <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$win</span> = gtk4::<span class="func">application_window_new</span>(<span class="sigil">$a</span>);
-        gtk4::<span class="func">window_set_title</span>(<span class="sigil">$win</span>, <span class="string">"Hello Strada + GTK 4"</span>);
-        gtk4::<span class="func">window_set_default_size</span>(<span class="sigil">$win</span>, <span class="number">420</span>, <span class="number">220</span>);
+    StradaGUI::GTK4::<span class="func">application_on_activate</span>(<span class="sigil">$app</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$a</span>) <span class="type">void</span> {
+        <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$win</span> = StradaGUI::GTK4::<span class="func">application_window_new</span>(<span class="sigil">$a</span>);
+        StradaGUI::GTK4::<span class="func">window_set_title</span>(<span class="sigil">$win</span>, <span class="string">"Hello Strada + GTK 4"</span>);
+        StradaGUI::GTK4::<span class="func">window_set_default_size</span>(<span class="sigil">$win</span>, <span class="number">420</span>, <span class="number">220</span>);
 
-        <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$vbox</span> = gtk4::<span class="func">box_new</span>(gtk4::<span class="func">ORIENTATION_VERTICAL</span>(), <span class="number">12</span>);
-        gtk4::<span class="func">widget_set_margins</span>(<span class="sigil">$vbox</span>, <span class="number">24</span>);
+        <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$vbox</span> = StradaGUI::GTK4::<span class="func">box_new</span>(StradaGUI::GTK4::<span class="func">ORIENTATION_VERTICAL</span>(), <span class="number">12</span>);
+        StradaGUI::GTK4::<span class="func">widget_set_margins</span>(<span class="sigil">$vbox</span>, <span class="number">24</span>);
 
-        <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$label</span> = gtk4::<span class="func">label_new</span>(<span class="string">"Click the button!"</span>);
-        <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$btn</span>   = gtk4::<span class="func">button_new_with_label</span>(<span class="string">"Click me"</span>);
-        gtk4::<span class="func">widget_add_css_class</span>(<span class="sigil">$btn</span>, <span class="string">"suggested-action"</span>);
+        <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$label</span> = StradaGUI::GTK4::<span class="func">label_new</span>(<span class="string">"Click the button!"</span>);
+        <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$btn</span>   = StradaGUI::GTK4::<span class="func">button_new_with_label</span>(<span class="string">"Click me"</span>);
+        StradaGUI::GTK4::<span class="func">widget_add_css_class</span>(<span class="sigil">$btn</span>, <span class="string">"suggested-action"</span>);
 
         <span class="keyword">my</span> <span class="type">hash</span> <span class="sigil">%state</span> = (<span class="string">"clicks"</span> =&gt; <span class="number">0</span>);
-        gtk4::<span class="func">button_on_clicked</span>(<span class="sigil">$btn</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$b</span>) <span class="type">void</span> {
+        StradaGUI::GTK4::<span class="func">button_on_clicked</span>(<span class="sigil">$btn</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$b</span>) <span class="type">void</span> {
             <span class="sigil">$state</span>{<span class="string">"clicks"</span>} = <span class="sigil">$state</span>{<span class="string">"clicks"</span>} + <span class="number">1</span>;
-            gtk4::<span class="func">label_set_text</span>(<span class="sigil">$label</span>, <span class="string">"Clicked "</span> . <span class="sigil">$state</span>{<span class="string">"clicks"</span>} . <span class="string">" times"</span>);
+            StradaGUI::GTK4::<span class="func">label_set_text</span>(<span class="sigil">$label</span>, <span class="string">"Clicked "</span> . <span class="sigil">$state</span>{<span class="string">"clicks"</span>} . <span class="string">" times"</span>);
         });
 
-        gtk4::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$label</span>);
-        gtk4::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$btn</span>);
-        gtk4::<span class="func">window_set_child</span>(<span class="sigil">$win</span>, <span class="sigil">$vbox</span>);
-        gtk4::<span class="func">window_present</span>(<span class="sigil">$win</span>);
+        StradaGUI::GTK4::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$label</span>);
+        StradaGUI::GTK4::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$btn</span>);
+        StradaGUI::GTK4::<span class="func">window_set_child</span>(<span class="sigil">$win</span>, <span class="sigil">$vbox</span>);
+        StradaGUI::GTK4::<span class="func">window_present</span>(<span class="sigil">$win</span>);
     });
 
-    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$status</span> = gtk4::<span class="func">application_run</span>(<span class="sigil">$app</span>);
-    gtk4::<span class="func">object_unref</span>(<span class="sigil">$app</span>);
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$status</span> = StradaGUI::GTK4::<span class="func">application_run</span>(<span class="sigil">$app</span>);
+    StradaGUI::GTK4::<span class="func">object_unref</span>(<span class="sigil">$app</span>);
     <span class="keyword">return</span> <span class="sigil">$status</span>;
 }</code></pre>
 
@@ -122,15 +122,15 @@ make test     <span class="comment"># runs 28 automated GTK 4 tests</span>
 
             <h2 id="css">How-To: Styling with CSS</h2>
 
-            <p>Load global CSS rules with <code>gtk4::css_load_global($css)</code> (or <code>css_load_file_global($path)</code>) and toggle classes on any widget:</p>
+            <p>Load global CSS rules with <code>StradaGUI::GTK4::css_load_global($css)</code> (or <code>css_load_file_global($path)</code>) and toggle classes on any widget:</p>
 
-<pre><code>gtk4::<span class="func">css_load_global</span>(<span class="string">"
+<pre><code>StradaGUI::GTK4::<span class="func">css_load_global</span>(<span class="string">"
     .hero-title { font-size: 20px; font-weight: 700; }
     .done-item  { opacity: 0.5; text-decoration: line-through; }
 "</span>);
 
-gtk4::<span class="func">widget_add_css_class</span>(<span class="sigil">$title</span>, <span class="string">"hero-title"</span>);
-gtk4::<span class="func">widget_remove_css_class</span>(<span class="sigil">$chk</span>, <span class="string">"done-item"</span>);</code></pre>
+StradaGUI::GTK4::<span class="func">widget_add_css_class</span>(<span class="sigil">$title</span>, <span class="string">"hero-title"</span>);
+StradaGUI::GTK4::<span class="func">widget_remove_css_class</span>(<span class="sigil">$chk</span>, <span class="string">"done-item"</span>);</code></pre>
 
             <p>Built-in GTK theme classes such as <code>suggested-action</code>, <code>destructive-action</code>, <code>flat</code>, and <code>boxed-list</code> work out of the box.</p>
 
@@ -138,55 +138,55 @@ gtk4::<span class="func">widget_remove_css_class</span>(<span class="sigil">$chk
 
             <p>Build modern multi-view applications using <code>HeaderBar</code>, <code>Stack</code>, <code>StackSwitcher</code>, and <code>GMenu</code> actions with keyboard shortcuts:</p>
 
-<pre><code><span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$hb</span>       = gtk4::<span class="func">header_bar_new</span>();
-<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$stack</span>    = gtk4::<span class="func">stack_new</span>();
-<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$switcher</span> = gtk4::<span class="func">stack_switcher_new</span>();
-gtk4::<span class="func">stack_switcher_set_stack</span>(<span class="sigil">$switcher</span>, <span class="sigil">$stack</span>);
-gtk4::<span class="func">header_bar_set_title_widget</span>(<span class="sigil">$hb</span>, <span class="sigil">$switcher</span>);
+<pre><code><span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$hb</span>       = StradaGUI::GTK4::<span class="func">header_bar_new</span>();
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$stack</span>    = StradaGUI::GTK4::<span class="func">stack_new</span>();
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$switcher</span> = StradaGUI::GTK4::<span class="func">stack_switcher_new</span>();
+StradaGUI::GTK4::<span class="func">stack_switcher_set_stack</span>(<span class="sigil">$switcher</span>, <span class="sigil">$stack</span>);
+StradaGUI::GTK4::<span class="func">header_bar_set_title_widget</span>(<span class="sigil">$hb</span>, <span class="sigil">$switcher</span>);
 
 <span class="comment"># App menu + Cmd/Ctrl+Q shortcut</span>
-<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$menu</span> = gtk4::<span class="func">menu_new</span>();
-gtk4::<span class="func">menu_append</span>(<span class="sigil">$menu</span>, <span class="string">"Quit"</span>, <span class="string">"app.quit"</span>);
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$menu</span> = StradaGUI::GTK4::<span class="func">menu_new</span>();
+StradaGUI::GTK4::<span class="func">menu_append</span>(<span class="sigil">$menu</span>, <span class="string">"Quit"</span>, <span class="string">"app.quit"</span>);
 
-<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$mbtn</span> = gtk4::<span class="func">menu_button_new</span>();
-gtk4::<span class="func">menu_button_set_icon_name</span>(<span class="sigil">$mbtn</span>, <span class="string">"open-menu-symbolic"</span>);
-gtk4::<span class="func">menu_button_set_menu_model</span>(<span class="sigil">$mbtn</span>, <span class="sigil">$menu</span>);
-gtk4::<span class="func">header_bar_pack_end</span>(<span class="sigil">$hb</span>, <span class="sigil">$mbtn</span>);
-gtk4::<span class="func">window_set_titlebar</span>(<span class="sigil">$win</span>, <span class="sigil">$hb</span>);
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$mbtn</span> = StradaGUI::GTK4::<span class="func">menu_button_new</span>();
+StradaGUI::GTK4::<span class="func">menu_button_set_icon_name</span>(<span class="sigil">$mbtn</span>, <span class="string">"open-menu-symbolic"</span>);
+StradaGUI::GTK4::<span class="func">menu_button_set_menu_model</span>(<span class="sigil">$mbtn</span>, <span class="sigil">$menu</span>);
+StradaGUI::GTK4::<span class="func">header_bar_pack_end</span>(<span class="sigil">$hb</span>, <span class="sigil">$mbtn</span>);
+StradaGUI::GTK4::<span class="func">window_set_titlebar</span>(<span class="sigil">$win</span>, <span class="sigil">$hb</span>);
 
-gtk4::<span class="func">application_add_action</span>(<span class="sigil">$a</span>, <span class="string">"quit"</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$act</span>) <span class="type">void</span> {
-    gtk4::<span class="func">application_quit</span>(<span class="sigil">$a</span>);
+StradaGUI::GTK4::<span class="func">application_add_action</span>(<span class="sigil">$a</span>, <span class="string">"quit"</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$act</span>) <span class="type">void</span> {
+    StradaGUI::GTK4::<span class="func">application_quit</span>(<span class="sigil">$a</span>);
 });
-gtk4::<span class="func">application_set_accels_for_action</span>(<span class="sigil">$a</span>, <span class="string">"app.quit"</span>, <span class="string">"&lt;Primary&gt;q"</span>);</code></pre>
+StradaGUI::GTK4::<span class="func">application_set_accels_for_action</span>(<span class="sigil">$a</span>, <span class="string">"app.quit"</span>, <span class="string">"&lt;Primary&gt;q"</span>);</code></pre>
 
             <h2 id="dialogs">How-To: Async Alerts &amp; File Dialogs</h2>
 
             <p>On GTK 4.10+, dialogs are non-blocking and invoke a Strada callback when the user responds:</p>
 
 <pre><code><span class="comment"># Confirmation dialog (callback receives button index)</span>
-gtk4::<span class="func">alert_dialog_show</span>(<span class="sigil">$win</span>, <span class="string">"Delete File?"</span>, <span class="string">"This action cannot be undone."</span>,
+StradaGUI::GTK4::<span class="func">alert_dialog_show</span>(<span class="sigil">$win</span>, <span class="string">"Delete File?"</span>, <span class="string">"This action cannot be undone."</span>,
     [<span class="string">"Cancel"</span>, <span class="string">"Delete"</span>], <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$idx</span>) <span class="type">void</span> {
         <span class="keyword">if</span> (<span class="sigil">$idx</span> == <span class="number">1</span>) { <span class="func">say</span>(<span class="string">"User confirmed delete"</span>); }
     });
 
 <span class="comment"># Native file picker (callback receives path or undef)</span>
-gtk4::<span class="func">file_dialog_open</span>(<span class="sigil">$win</span>, <span class="string">"Open Document"</span>, <span class="keyword">func</span> (<span class="type">scalar</span> <span class="sigil">$path</span>) <span class="type">void</span> {
+StradaGUI::GTK4::<span class="func">file_dialog_open</span>(<span class="sigil">$win</span>, <span class="string">"Open Document"</span>, <span class="keyword">func</span> (<span class="type">scalar</span> <span class="sigil">$path</span>) <span class="type">void</span> {
     <span class="keyword">if</span> (<span class="func">defined</span>(<span class="sigil">$path</span>)) { <span class="func">say</span>(<span class="string">"Selected: "</span> . <span class="sigil">$path</span>); }
 });</code></pre>
 
             <h2 id="cairo">How-To: 2D Drawing with Cairo</h2>
 
-            <p>Attach a Strada closure to a <code>GtkDrawingArea</code> and use the built-in <code>gtk4::cairo_*</code> helpers:</p>
+            <p>Attach a Strada closure to a <code>GtkDrawingArea</code> and use the built-in <code>StradaGUI::GTK4::cairo_*</code> helpers:</p>
 
-<pre><code><span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$da</span> = gtk4::<span class="func">drawing_area_new</span>();
-gtk4::<span class="func">drawing_area_set_content_size</span>(<span class="sigil">$da</span>, <span class="number">400</span>, <span class="number">280</span>);
-gtk4::<span class="func">drawing_area_set_draw_func</span>(<span class="sigil">$da</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$area</span>, <span class="type">int</span> <span class="sigil">$cr</span>, <span class="type">int</span> <span class="sigil">$w</span>, <span class="type">int</span> <span class="sigil">$h</span>) <span class="type">void</span> {
-    gtk4::<span class="func">cairo_set_source_rgba</span>(<span class="sigil">$cr</span>, <span class="number">0.09</span>, <span class="number">0.11</span>, <span class="number">0.16</span>, <span class="number">1.0</span>);
-    gtk4::<span class="func">cairo_paint</span>(<span class="sigil">$cr</span>);
-    gtk4::<span class="func">cairo_set_source_rgba</span>(<span class="sigil">$cr</span>, <span class="number">0.30</span>, <span class="number">0.88</span>, <span class="number">0.75</span>, <span class="number">1.0</span>);
-    gtk4::<span class="func">cairo_set_line_width</span>(<span class="sigil">$cr</span>, <span class="number">4.0</span>);
-    gtk4::<span class="func">cairo_arc</span>(<span class="sigil">$cr</span>, <span class="sigil">$w</span> / <span class="number">2.0</span>, <span class="sigil">$h</span> / <span class="number">2.0</span>, <span class="number">60.0</span>, <span class="number">0.0</span>, <span class="number">6.283185</span>);
-    gtk4::<span class="func">cairo_stroke</span>(<span class="sigil">$cr</span>);
+<pre><code><span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$da</span> = StradaGUI::GTK4::<span class="func">drawing_area_new</span>();
+StradaGUI::GTK4::<span class="func">drawing_area_set_content_size</span>(<span class="sigil">$da</span>, <span class="number">400</span>, <span class="number">280</span>);
+StradaGUI::GTK4::<span class="func">drawing_area_set_draw_func</span>(<span class="sigil">$da</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$area</span>, <span class="type">int</span> <span class="sigil">$cr</span>, <span class="type">int</span> <span class="sigil">$w</span>, <span class="type">int</span> <span class="sigil">$h</span>) <span class="type">void</span> {
+    StradaGUI::GTK4::<span class="func">cairo_set_source_rgba</span>(<span class="sigil">$cr</span>, <span class="number">0.09</span>, <span class="number">0.11</span>, <span class="number">0.16</span>, <span class="number">1.0</span>);
+    StradaGUI::GTK4::<span class="func">cairo_paint</span>(<span class="sigil">$cr</span>);
+    StradaGUI::GTK4::<span class="func">cairo_set_source_rgba</span>(<span class="sigil">$cr</span>, <span class="number">0.30</span>, <span class="number">0.88</span>, <span class="number">0.75</span>, <span class="number">1.0</span>);
+    StradaGUI::GTK4::<span class="func">cairo_set_line_width</span>(<span class="sigil">$cr</span>, <span class="number">4.0</span>);
+    StradaGUI::GTK4::<span class="func">cairo_arc</span>(<span class="sigil">$cr</span>, <span class="sigil">$w</span> / <span class="number">2.0</span>, <span class="sigil">$h</span> / <span class="number">2.0</span>, <span class="number">60.0</span>, <span class="number">0.0</span>, <span class="number">6.283185</span>);
+    StradaGUI::GTK4::<span class="func">cairo_stroke</span>(<span class="sigil">$cr</span>);
 });</code></pre>
 
             <h2 id="compiling">Compiling Your Own Program</h2>

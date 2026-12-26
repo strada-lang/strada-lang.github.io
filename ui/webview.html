@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WebView (WebView) — Strada UI</title>
+    <title>WebView (StradaGUI::WebView) — Strada UI</title>
     <meta name="description" content="Tutorial and how-to guide for building lightweight desktop WebView applications in Strada with two-way JSON RPC.">
     <link rel="stylesheet" href="../docs/style.css">
 </head>
@@ -69,34 +69,34 @@
             </table>
 
 <pre><code>cd strada-ui/webview
-make          <span class="comment"># builds build/libwebview.a, WebView.o, and examples</span>
+make          <span class="comment"># builds build/libwebview.a, StradaGUI/WebView.o, and examples</span>
 make test     <span class="comment"># runs 18 automated WebView &amp; RPC tests</span>
 
 ./examples/hello
 ./examples/notes</code></pre>
 
             <div class="info-box">
-                <strong>Package Name: <code>use WebView;</code></strong>
-                The module uses PascalCase (<code>WebView.strada</code> / <code>package WebView;</code>) to avoid C linker symbol collisions with the underlying <code>webview_*</code> functions in <code>libwebview.a</code>.
+                <strong>Module name: <code>use StradaGUI::WebView;</code></strong>
+                It was called <code>WebView</code> before all the desktop modules moved under <code>StradaGUI</code>. The functions are the same.
             </div>
 
             <h2 id="tutorial">Tutorial: Your First WebView App</h2>
 
-            <p>Use <code>WebView::bind_sync</code> to expose a Strada closure as a global JavaScript function returning a <code>Promise</code>. Pair it with Strada's standard <code>JSON</code> module for clean structured data exchange:</p>
+            <p>Use <code>StradaGUI::WebView::bind_sync</code> to expose a Strada closure as a global JavaScript function returning a <code>Promise</code>. Pair it with Strada's standard <code>JSON</code> module for clean structured data exchange:</p>
 
 <pre><code><span class="keyword">use</span> lib <span class="string">"/path/to/strada-ui/webview"</span>;
-<span class="keyword">use</span> WebView;
+<span class="keyword">use</span> StradaGUI::WebView;
 <span class="keyword">use</span> JSON;
 
 <span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
-    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$w</span> = WebView::<span class="func">create</span>(<span class="number">1</span>);  <span class="comment"># 1 enables Web Inspector / DevTools</span>
-    WebView::<span class="func">set_title</span>(<span class="sigil">$w</span>, <span class="string">"Hello Strada + WebView"</span>);
-    WebView::<span class="func">set_size</span>(<span class="sigil">$w</span>, <span class="number">520</span>, <span class="number">360</span>, WebView::<span class="func">HINT_NONE</span>());
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$w</span> = StradaGUI::WebView::<span class="func">create</span>(<span class="number">1</span>);  <span class="comment"># 1 enables Web Inspector / DevTools</span>
+    StradaGUI::WebView::<span class="func">set_title</span>(<span class="sigil">$w</span>, <span class="string">"Hello Strada + WebView"</span>);
+    StradaGUI::WebView::<span class="func">set_size</span>(<span class="sigil">$w</span>, <span class="number">520</span>, <span class="number">360</span>, StradaGUI::WebView::<span class="func">HINT_NONE</span>());
 
     <span class="keyword">my</span> <span class="type">hash</span> <span class="sigil">%state</span> = (<span class="string">"count"</span> =&gt; <span class="number">0</span>);
 
     <span class="comment"># Expose window.greet(name) to JavaScript</span>
-    WebView::<span class="func">bind_sync</span>(<span class="sigil">$w</span>, <span class="string">"greet"</span>, <span class="keyword">func</span> (<span class="type">str</span> <span class="sigil">$req_json</span>) <span class="type">str</span> {
+    StradaGUI::WebView::<span class="func">bind_sync</span>(<span class="sigil">$w</span>, <span class="string">"greet"</span>, <span class="keyword">func</span> (<span class="type">str</span> <span class="sigil">$req_json</span>) <span class="type">str</span> {
         <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$args</span> = JSON::<span class="func">decode</span>(<span class="sigil">$req_json</span>);
         <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$name</span> = <span class="func">size</span>(<span class="sigil">$args</span>) &gt; <span class="number">0</span> ? <span class="sigil">$args</span>-&gt;[<span class="number">0</span>] : <span class="string">"Strada"</span>;
         <span class="sigil">$state</span>{<span class="string">"count"</span>} = <span class="sigil">$state</span>{<span class="string">"count"</span>} + <span class="number">1</span>;
@@ -106,7 +106,7 @@ make test     <span class="comment"># runs 18 automated WebView &amp; RPC tests<
         });
     });
 
-    WebView::<span class="func">set_html</span>(<span class="sigil">$w</span>, <span class="string">"&lt;!doctype html&gt;&lt;body&gt;
+    StradaGUI::WebView::<span class="func">set_html</span>(<span class="sigil">$w</span>, <span class="string">"&lt;!doctype html&gt;&lt;body&gt;
         &lt;input id='name' value='World'&gt;
         &lt;button onclick='go()'&gt;Greet&lt;/button&gt;
         &lt;p id='out'&gt;&lt;/p&gt;
@@ -118,8 +118,8 @@ make test     <span class="comment"># runs 18 automated WebView &amp; RPC tests<
         &lt;/script&gt;
     &lt;/body&gt;"</span>);
 
-    WebView::<span class="func">run</span>(<span class="sigil">$w</span>);
-    WebView::<span class="func">destroy</span>(<span class="sigil">$w</span>);
+    StradaGUI::WebView::<span class="func">run</span>(<span class="sigil">$w</span>);
+    StradaGUI::WebView::<span class="func">destroy</span>(<span class="sigil">$w</span>);
     <span class="keyword">return</span> <span class="number">0</span>;
 }</code></pre>
 
@@ -128,27 +128,27 @@ make test     <span class="comment"># runs 18 automated WebView &amp; RPC tests<
             <p><code>WebView</code> offers two binding modes depending on whether your handler completes immediately or asynchronously (for example, after network I/O or a background task):</p>
 
             <ul>
-                <li><strong><code>WebView::bind_sync($w, $name, func (str $req_json) str { ... })</code></strong> — Return any valid JSON string (or <code>undef</code> for JS <code>undefined</code>) and the binding resolves the JS Promise automatically.</li>
-                <li><strong><code>WebView::bind($w, $name, func (str $id, str $req_json) void { ... })</code></strong> — Receives the call <code>$id</code> so you can resolve or reject the Promise later via <code>WebView::return_result($w, $id, $status, $json)</code> (<code>$status == 0</code> resolves; non-zero rejects).</li>
+                <li><strong><code>StradaGUI::WebView::bind_sync($w, $name, func (str $req_json) str { ... })</code></strong> — Return any valid JSON string (or <code>undef</code> for JS <code>undefined</code>) and the binding resolves the JS Promise automatically.</li>
+                <li><strong><code>StradaGUI::WebView::bind($w, $name, func (str $id, str $req_json) void { ... })</code></strong> — Receives the call <code>$id</code> so you can resolve or reject the Promise later via <code>StradaGUI::WebView::return_result($w, $id, $status, $json)</code> (<code>$status == 0</code> resolves; non-zero rejects).</li>
             </ul>
 
 <pre><code><span class="comment"># Async binding with explicit error handling</span>
-WebView::<span class="func">bind</span>(<span class="sigil">$w</span>, <span class="string">"divide"</span>, <span class="keyword">func</span> (<span class="type">str</span> <span class="sigil">$id</span>, <span class="type">str</span> <span class="sigil">$req</span>) <span class="type">void</span> {
+StradaGUI::WebView::<span class="func">bind</span>(<span class="sigil">$w</span>, <span class="string">"divide"</span>, <span class="keyword">func</span> (<span class="type">str</span> <span class="sigil">$id</span>, <span class="type">str</span> <span class="sigil">$req</span>) <span class="type">void</span> {
     <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$args</span> = JSON::<span class="func">decode</span>(<span class="sigil">$req</span>);
     <span class="keyword">if</span> (<span class="sigil">$args</span>-&gt;[<span class="number">1</span>] == <span class="number">0</span>) {
-        WebView::<span class="func">return_result</span>(<span class="sigil">$w</span>, <span class="sigil">$id</span>, <span class="number">1</span>, WebView::<span class="func">json_quote</span>(<span class="string">"Division by zero"</span>));
+        StradaGUI::WebView::<span class="func">return_result</span>(<span class="sigil">$w</span>, <span class="sigil">$id</span>, <span class="number">1</span>, StradaGUI::WebView::<span class="func">json_quote</span>(<span class="string">"Division by zero"</span>));
         <span class="keyword">return</span>;
     }
-    WebView::<span class="func">return_result</span>(<span class="sigil">$w</span>, <span class="sigil">$id</span>, <span class="number">0</span>, <span class="string">""</span> . (<span class="sigil">$args</span>-&gt;[<span class="number">0</span>] / <span class="sigil">$args</span>-&gt;[<span class="number">1</span>]));
+    StradaGUI::WebView::<span class="func">return_result</span>(<span class="sigil">$w</span>, <span class="sigil">$id</span>, <span class="number">0</span>, <span class="string">""</span> . (<span class="sigil">$args</span>-&gt;[<span class="number">0</span>] / <span class="sigil">$args</span>-&gt;[<span class="number">1</span>]));
 });</code></pre>
 
             <h2 id="eval-dispatch">How-To: Calling JS &amp; Thread-Safe Dispatch</h2>
 
             <ul>
-                <li><strong>Inject startup scripts:</strong> <code>WebView::init_js($w, $js)</code> runs JavaScript automatically before <code>window.onload</code> on every page load.</li>
-                <li><strong>Evaluate JS live:</strong> <code>WebView::eval($w, "updateBadge(42);")</code> pushes updates from Strada to the DOM.</li>
-                <li><strong>Schedule onto the UI thread:</strong> <code>WebView::dispatch($w, func (int $wv) void { ... })</code> safely invokes UI updates or <code>WebView::terminate($wv)</code> on the main loop thread.</li>
-                <li><strong>Load external URLs:</strong> <code>WebView::navigate($w, "http://127.0.0.1:8080")</code> pairs well with a local <a href="../docs/cannoli/index.html">Cannoli</a> server.</li>
+                <li><strong>Inject startup scripts:</strong> <code>StradaGUI::WebView::init_js($w, $js)</code> runs JavaScript automatically before <code>window.onload</code> on every page load.</li>
+                <li><strong>Evaluate JS live:</strong> <code>StradaGUI::WebView::eval($w, "updateBadge(42);")</code> pushes updates from Strada to the DOM.</li>
+                <li><strong>Schedule onto the UI thread:</strong> <code>StradaGUI::WebView::dispatch($w, func (int $wv) void { ... })</code> safely invokes UI updates or <code>StradaGUI::WebView::terminate($wv)</code> on the main loop thread.</li>
+                <li><strong>Load external URLs:</strong> <code>StradaGUI::WebView::navigate($w, "http://127.0.0.1:8080")</code> pairs well with a local <a href="../docs/cannoli/index.html">Cannoli</a> server.</li>
             </ul>
 
             <h2 id="compiling">Compiling Your Own Program</h2>
@@ -162,7 +162,7 @@ strada -DWEBVIEW_STATIC -I/path/to/strada-ui/webview/vendor/webview/core/include
 <span class="comment"># Print exact flags for your current OS</span>
 make -C /path/to/strada-ui/webview flags</code></pre>
 
-            <p>See <code>webview/examples/notes.strada</code> for a full interactive CRUD Notes app using <code>WebView</code> + <code>JSON</code>.</p>
+            <p>See <code>webview/examples/notes.strada</code> for a full interactive CRUD Notes app using <code>StradaGUI::WebView</code> + <code>JSON</code>.</p>
 
             <div class="page-nav">
                 <a href="gtk4.html">

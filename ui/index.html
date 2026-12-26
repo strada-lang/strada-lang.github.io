@@ -137,9 +137,21 @@ make -C gtk4 all test
 make -C webview all test
 make -C mobile host-test ios</code></pre>
 
+            <h2>Module Names</h2>
+
+            <ul>
+                <li><code>use StradaGUI;</code>: one portable API; the same program runs on libui or GTK 4 (<code>stradagui/</code>)</li>
+                <li><code>use StradaGUI::GTK4;</code>: GTK 4</li>
+                <li><code>use StradaGUI::LibUI;</code>: libui-ng</li>
+                <li><code>use StradaGUI::WebView;</code>: the system's web view</li>
+                <li><code>use StradaGUI::Raylib;</code>: 2D and 3D games with raylib</li>
+            </ul>
+
+            <p>The last four were called <code>gtk4</code>, <code>libui</code>, <code>WebView</code> and <code>raylib</code>. Their functions did not change: replace <code>gtk4::</code> with <code>StradaGUI::GTK4::</code>, and so on.</p>
+
             <h2>How Precompiled UI Modules Work</h2>
 
-            <p>Running <code>make</code> in any desktop package compiles a sibling object file (<code>libui.o</code>, <code>gtk4.o</code>, or <code>WebView.o</code>) via <code>strada -M</code>. When your application writes <code>use libui;</code>, <code>use gtk4;</code>, or <code>use WebView;</code>, the Strada driver automatically links that precompiled <code>.o</code> so incremental builds of your own app stay fast.</p>
+            <p>Running <code>make</code> in any desktop package compiles an object file (<code>LibUI.o</code>, <code>GTK4.o</code>, or <code>WebView.o</code>, next to the module's source) via <code>strada -M</code>. When your application writes <code>use StradaGUI::LibUI;</code>, <code>use StradaGUI::GTK4;</code>, or <code>use StradaGUI::WebView;</code>, the Strada driver automatically links that precompiled <code>.o</code> so incremental builds of your own app stay fast.</p>
 
             <div class="info-box warning">
                 <strong>Important: Mutating State in Strada UI Callbacks</strong>
@@ -150,9 +162,12 @@ make -C mobile host-test ios</code></pre>
 
 <pre><code>strada-ui/
 ├── Makefile            <span class="comment"># Top-level build &amp; test runner</span>
+├── lib/                <span class="comment"># StradaGUI (GTK 4), StradaGUI::GTK4, StradaGUI::Raylib</span>
 ├── libui/              <span class="comment"># libui-ng bindings, examples (hello, gallery, drawing), tests</span>
-├── gtk4/               <span class="comment"># GTK 4 bindings, examples (hello, gallery, todo), tests</span>
+├── gtk4/               <span class="comment"># GTK 4 examples (hello, gallery, todo), tests</span>
 ├── webview/            <span class="comment"># WebView bindings, examples (hello, notes), tests</span>
+├── stradagui/          <span class="comment"># StradaGUI on libui, demo, tests</span>
+├── raylib/             <span class="comment"># raylib examples (starfighter, cube3d), tests</span>
 └── mobile/             <span class="comment"># Shared MobileBridge + iOS (SwiftUI/XCFramework) &amp; Android (JNI/Kotlin)</span></code></pre>
 
             <div class="page-nav">

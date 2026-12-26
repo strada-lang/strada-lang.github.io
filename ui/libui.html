@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>libui (libui-ng) — Strada UI</title>
+    <title>libui-ng (StradaGUI::LibUI) — Strada UI</title>
     <meta name="description" content="Tutorial and how-to guide for building native macOS, Linux, and Windows desktop apps in Strada with libui-ng.">
     <link rel="stylesheet" href="../docs/style.css">
 </head>
@@ -70,7 +70,7 @@
             </table>
 
 <pre><code>cd strada-ui/libui
-make          <span class="comment"># builds vendor/libui-ng/build/meson-out/libui.a, libui.o, and examples</span>
+make          <span class="comment"># builds vendor/libui-ng/build/meson-out/libui.a, StradaGUI/LibUI.o, and examples</span>
 make test     <span class="comment"># runs 26 automated widget &amp; callback tests</span>
 
 ./examples/hello
@@ -79,53 +79,53 @@ make test     <span class="comment"># runs 26 automated widget &amp; callback te
 
             <h2 id="tutorial">Tutorial: Your First Native App</h2>
 
-            <p>Every <code>libui</code> application follows the same lifecycle: call <code>libui::init_or_die()</code>, build your window and widgets, attach callbacks, show the window with <code>libui::control_show($win)</code>, run the event loop with <code>libui::run()</code>, and finish with <code>libui::uninit()</code>.</p>
+            <p>Every <code>libui</code> application follows the same lifecycle: call <code>StradaGUI::LibUI::init_or_die()</code>, build your window and widgets, attach callbacks, show the window with <code>StradaGUI::LibUI::control_show($win)</code>, run the event loop with <code>StradaGUI::LibUI::run()</code>, and finish with <code>StradaGUI::LibUI::uninit()</code>.</p>
 
 <pre><code><span class="keyword">use</span> lib <span class="string">"/path/to/strada-ui/libui"</span>;
-<span class="keyword">use</span> libui;
+<span class="keyword">use</span> StradaGUI::LibUI;
 
 <span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
-    libui::<span class="func">init_or_die</span>();
+    StradaGUI::LibUI::<span class="func">init_or_die</span>();
 
-    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$win</span> = libui::<span class="func">new_window</span>(<span class="string">"Hello Strada"</span>, <span class="number">380</span>, <span class="number">160</span>, <span class="number">0</span>);
-    libui::<span class="func">window_set_margined</span>(<span class="sigil">$win</span>, <span class="number">1</span>);
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$win</span> = StradaGUI::LibUI::<span class="func">new_window</span>(<span class="string">"Hello Strada"</span>, <span class="number">380</span>, <span class="number">160</span>, <span class="number">0</span>);
+    StradaGUI::LibUI::<span class="func">window_set_margined</span>(<span class="sigil">$win</span>, <span class="number">1</span>);
 
     <span class="comment"># Return 1 from window_on_closing to allow the window to close</span>
-    libui::<span class="func">window_on_closing</span>(<span class="sigil">$win</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$w</span>) <span class="type">int</span> {
-        libui::<span class="func">quit</span>();
+    StradaGUI::LibUI::<span class="func">window_on_closing</span>(<span class="sigil">$win</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$w</span>) <span class="type">int</span> {
+        StradaGUI::LibUI::<span class="func">quit</span>();
         <span class="keyword">return</span> <span class="number">1</span>;
     });
 
-    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$vbox</span>  = libui::<span class="func">new_vertical_box</span>();
-    libui::<span class="func">box_set_padded</span>(<span class="sigil">$vbox</span>, <span class="number">1</span>);
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$vbox</span>  = StradaGUI::LibUI::<span class="func">new_vertical_box</span>();
+    StradaGUI::LibUI::<span class="func">box_set_padded</span>(<span class="sigil">$vbox</span>, <span class="number">1</span>);
 
-    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$label</span> = libui::<span class="func">new_label</span>(<span class="string">"Enter your name:"</span>);
-    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$entry</span> = libui::<span class="func">new_entry</span>();
-    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$btn</span>   = libui::<span class="func">new_button</span>(<span class="string">"Greet"</span>);
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$label</span> = StradaGUI::LibUI::<span class="func">new_label</span>(<span class="string">"Enter your name:"</span>);
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$entry</span> = StradaGUI::LibUI::<span class="func">new_entry</span>();
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$btn</span>   = StradaGUI::LibUI::<span class="func">new_button</span>(<span class="string">"Greet"</span>);
 
     <span class="comment"># Keep mutable callback state in a hash (shared across closures)</span>
     <span class="keyword">my</span> <span class="type">hash</span> <span class="sigil">%state</span> = (<span class="string">"clicks"</span> =&gt; <span class="number">0</span>);
 
-    libui::<span class="func">button_on_clicked</span>(<span class="sigil">$btn</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$b</span>) <span class="type">void</span> {
+    StradaGUI::LibUI::<span class="func">button_on_clicked</span>(<span class="sigil">$btn</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$b</span>) <span class="type">void</span> {
         <span class="sigil">$state</span>{<span class="string">"clicks"</span>} = <span class="sigil">$state</span>{<span class="string">"clicks"</span>} + <span class="number">1</span>;
-        <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$name</span> = libui::<span class="func">entry_text</span>(<span class="sigil">$entry</span>);
-        libui::<span class="func">label_set_text</span>(<span class="sigil">$label</span>, <span class="string">"Hello, "</span> . <span class="sigil">$name</span> . <span class="string">"! ("</span> . <span class="sigil">$state</span>{<span class="string">"clicks"</span>} . <span class="string">")"</span>);
+        <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$name</span> = StradaGUI::LibUI::<span class="func">entry_text</span>(<span class="sigil">$entry</span>);
+        StradaGUI::LibUI::<span class="func">label_set_text</span>(<span class="sigil">$label</span>, <span class="string">"Hello, "</span> . <span class="sigil">$name</span> . <span class="string">"! ("</span> . <span class="sigil">$state</span>{<span class="string">"clicks"</span>} . <span class="string">")"</span>);
     });
 
-    libui::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$label</span>, <span class="number">0</span>);
-    libui::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$entry</span>, <span class="number">0</span>);
-    libui::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$btn</span>, <span class="number">0</span>);
-    libui::<span class="func">window_set_child</span>(<span class="sigil">$win</span>, <span class="sigil">$vbox</span>);
+    StradaGUI::LibUI::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$label</span>, <span class="number">0</span>);
+    StradaGUI::LibUI::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$entry</span>, <span class="number">0</span>);
+    StradaGUI::LibUI::<span class="func">box_append</span>(<span class="sigil">$vbox</span>, <span class="sigil">$btn</span>, <span class="number">0</span>);
+    StradaGUI::LibUI::<span class="func">window_set_child</span>(<span class="sigil">$win</span>, <span class="sigil">$vbox</span>);
 
-    libui::<span class="func">control_show</span>(<span class="sigil">$win</span>);
-    libui::<span class="func">run</span>();
-    libui::<span class="func">uninit</span>();
+    StradaGUI::LibUI::<span class="func">control_show</span>(<span class="sigil">$win</span>);
+    StradaGUI::LibUI::<span class="func">run</span>();
+    StradaGUI::LibUI::<span class="func">uninit</span>();
     <span class="keyword">return</span> <span class="number">0</span>;
 }</code></pre>
 
             <div class="info-box">
                 <strong>Callback Lifetime</strong>
-                <code>libui.strada</code> retains every Strada closure registered on a widget, timer, or area. Replacing a callback releases the previous closure, and <code>libui::uninit()</code> releases all remaining closures cleanly before exit.
+                <code>LibUI.strada</code> retains every Strada closure registered on a widget, timer, or area. Replacing a callback releases the previous closure, and <code>StradaGUI::LibUI::uninit()</code> releases all remaining closures cleanly before exit.
             </div>
 
             <h2 id="layouts">How-To: Containers &amp; Layouts</h2>
@@ -140,37 +140,37 @@ make test     <span class="comment"># runs 26 automated widget &amp; callback te
             </ul>
 
 <pre><code><span class="comment"># Synchronize a spinbox, slider, and progress bar inside a labeled Form</span>
-<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$form</span>   = libui::<span class="func">new_form</span>();
-<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$spin</span>   = libui::<span class="func">new_spinbox</span>(<span class="number">0</span>, <span class="number">100</span>);
-<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$slider</span> = libui::<span class="func">new_slider</span>(<span class="number">0</span>, <span class="number">100</span>);
-<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$pbar</span>   = libui::<span class="func">new_progress_bar</span>();
-libui::<span class="func">form_set_padded</span>(<span class="sigil">$form</span>, <span class="number">1</span>);
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$form</span>   = StradaGUI::LibUI::<span class="func">new_form</span>();
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$spin</span>   = StradaGUI::LibUI::<span class="func">new_spinbox</span>(<span class="number">0</span>, <span class="number">100</span>);
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$slider</span> = StradaGUI::LibUI::<span class="func">new_slider</span>(<span class="number">0</span>, <span class="number">100</span>);
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$pbar</span>   = StradaGUI::LibUI::<span class="func">new_progress_bar</span>();
+StradaGUI::LibUI::<span class="func">form_set_padded</span>(<span class="sigil">$form</span>, <span class="number">1</span>);
 
-libui::<span class="func">slider_on_changed</span>(<span class="sigil">$slider</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$s</span>) <span class="type">void</span> {
-    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$v</span> = libui::<span class="func">slider_value</span>(<span class="sigil">$s</span>);
-    libui::<span class="func">spinbox_set_value</span>(<span class="sigil">$spin</span>, <span class="sigil">$v</span>);
-    libui::<span class="func">progress_bar_set_value</span>(<span class="sigil">$pbar</span>, <span class="sigil">$v</span>);
+StradaGUI::LibUI::<span class="func">slider_on_changed</span>(<span class="sigil">$slider</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$s</span>) <span class="type">void</span> {
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$v</span> = StradaGUI::LibUI::<span class="func">slider_value</span>(<span class="sigil">$s</span>);
+    StradaGUI::LibUI::<span class="func">spinbox_set_value</span>(<span class="sigil">$spin</span>, <span class="sigil">$v</span>);
+    StradaGUI::LibUI::<span class="func">progress_bar_set_value</span>(<span class="sigil">$pbar</span>, <span class="sigil">$v</span>);
 });
 
-libui::<span class="func">form_append</span>(<span class="sigil">$form</span>, <span class="string">"Value:"</span>, <span class="sigil">$spin</span>, <span class="number">0</span>);
-libui::<span class="func">form_append</span>(<span class="sigil">$form</span>, <span class="string">"Slider:"</span>, <span class="sigil">$slider</span>, <span class="number">0</span>);
-libui::<span class="func">form_append</span>(<span class="sigil">$form</span>, <span class="string">"Progress:"</span>, <span class="sigil">$pbar</span>, <span class="number">0</span>);</code></pre>
+StradaGUI::LibUI::<span class="func">form_append</span>(<span class="sigil">$form</span>, <span class="string">"Value:"</span>, <span class="sigil">$spin</span>, <span class="number">0</span>);
+StradaGUI::LibUI::<span class="func">form_append</span>(<span class="sigil">$form</span>, <span class="string">"Slider:"</span>, <span class="sigil">$slider</span>, <span class="number">0</span>);
+StradaGUI::LibUI::<span class="func">form_append</span>(<span class="sigil">$form</span>, <span class="string">"Progress:"</span>, <span class="sigil">$pbar</span>, <span class="number">0</span>);</code></pre>
 
             <h2 id="menus-dialogs">How-To: Native Menus &amp; Dialogs</h2>
 
             <p>Create application menus <em>before</em> creating a window with <code>has_menubar = 1</code>. On macOS, <code>menu_append_quit_item</code> and <code>menu_append_about_item</code> are placed in the standard Apple application menu automatically.</p>
 
-<pre><code><span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$file_menu</span> = libui::<span class="func">new_menu</span>(<span class="string">"File"</span>);
-<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$mi_open</span>   = libui::<span class="func">menu_append_item</span>(<span class="sigil">$file_menu</span>, <span class="string">"Open..."</span>);
-libui::<span class="func">menu_append_separator</span>(<span class="sigil">$file_menu</span>);
-libui::<span class="func">menu_append_quit_item</span>(<span class="sigil">$file_menu</span>);
+<pre><code><span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$file_menu</span> = StradaGUI::LibUI::<span class="func">new_menu</span>(<span class="string">"File"</span>);
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$mi_open</span>   = StradaGUI::LibUI::<span class="func">menu_append_item</span>(<span class="sigil">$file_menu</span>, <span class="string">"Open..."</span>);
+StradaGUI::LibUI::<span class="func">menu_append_separator</span>(<span class="sigil">$file_menu</span>);
+StradaGUI::LibUI::<span class="func">menu_append_quit_item</span>(<span class="sigil">$file_menu</span>);
 
-<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$win</span> = libui::<span class="func">new_window</span>(<span class="string">"Editor"</span>, <span class="number">640</span>, <span class="number">480</span>, <span class="number">1</span>);
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$win</span> = StradaGUI::LibUI::<span class="func">new_window</span>(<span class="string">"Editor"</span>, <span class="number">640</span>, <span class="number">480</span>, <span class="number">1</span>);
 
-libui::<span class="func">menu_item_on_clicked</span>(<span class="sigil">$mi_open</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$item</span>, <span class="type">int</span> <span class="sigil">$w</span>) <span class="type">void</span> {
-    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$path</span> = libui::<span class="func">open_file</span>(<span class="sigil">$w</span>);
+StradaGUI::LibUI::<span class="func">menu_item_on_clicked</span>(<span class="sigil">$mi_open</span>, <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$item</span>, <span class="type">int</span> <span class="sigil">$w</span>) <span class="type">void</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$path</span> = StradaGUI::LibUI::<span class="func">open_file</span>(<span class="sigil">$w</span>);
     <span class="keyword">if</span> (<span class="func">defined</span>(<span class="sigil">$path</span>)) {
-        libui::<span class="func">msg_box</span>(<span class="sigil">$w</span>, <span class="string">"Opened"</span>, <span class="sigil">$path</span>);
+        StradaGUI::LibUI::<span class="func">msg_box</span>(<span class="sigil">$w</span>, <span class="string">"Opened"</span>, <span class="sigil">$path</span>);
     }
 });</code></pre>
 
@@ -178,20 +178,20 @@ libui::<span class="func">menu_item_on_clicked</span>(<span class="sigil">$mi_op
 
             <h2 id="drawing">How-To: Custom 2D Drawing (<code>uiArea</code>)</h2>
 
-            <p><code>libui::new_area({...})</code> creates a hardware-accelerated 2D canvas (CoreGraphics on macOS, Cairo on Linux, Direct2D on Windows) with callbacks for <code>draw</code>, <code>mouse_event</code>, <code>mouse_crossed</code>, and <code>key_event</code>:</p>
+            <p><code>StradaGUI::LibUI::new_area({...})</code> creates a hardware-accelerated 2D canvas (CoreGraphics on macOS, Cairo on Linux, Direct2D on Windows) with callbacks for <code>draw</code>, <code>mouse_event</code>, <code>mouse_crossed</code>, and <code>key_event</code>:</p>
 
-<pre><code><span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$area</span> = libui::<span class="func">new_area</span>({
+<pre><code><span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$area</span> = StradaGUI::LibUI::<span class="func">new_area</span>({
     <span class="string">"draw"</span> =&gt; <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$a</span>, <span class="type">scalar</span> <span class="sigil">$p</span>) <span class="type">void</span> {
         <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$ctx</span> = <span class="sigil">$p</span>-&gt;{<span class="string">"context"</span>};
-        libui::<span class="func">draw_fill_rect</span>(<span class="sigil">$ctx</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="sigil">$p</span>-&gt;{<span class="string">"area_width"</span>}, <span class="sigil">$p</span>-&gt;{<span class="string">"area_height"</span>},
+        StradaGUI::LibUI::<span class="func">draw_fill_rect</span>(<span class="sigil">$ctx</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="sigil">$p</span>-&gt;{<span class="string">"area_width"</span>}, <span class="sigil">$p</span>-&gt;{<span class="string">"area_height"</span>},
                               <span class="number">0.11</span>, <span class="number">0.13</span>, <span class="number">0.17</span>, <span class="number">1.0</span>);
-        libui::<span class="func">draw_fill_circle</span>(<span class="sigil">$ctx</span>, <span class="number">120.0</span>, <span class="number">90.0</span>, <span class="number">36.0</span>, <span class="number">0.3</span>, <span class="number">0.88</span>, <span class="number">0.75</span>, <span class="number">1.0</span>);
-        libui::<span class="func">draw_text</span>(<span class="sigil">$ctx</span>, <span class="string">"Strada Canvas"</span>, <span class="number">20.0</span>, <span class="number">20.0</span>, <span class="number">300.0</span>, <span class="string">""</span>, <span class="number">15.0</span>,
-                         <span class="number">0.95</span>, <span class="number">0.95</span>, <span class="number">1.0</span>, <span class="number">1.0</span>, libui::<span class="func">TEXT_ALIGN_LEFT</span>());
+        StradaGUI::LibUI::<span class="func">draw_fill_circle</span>(<span class="sigil">$ctx</span>, <span class="number">120.0</span>, <span class="number">90.0</span>, <span class="number">36.0</span>, <span class="number">0.3</span>, <span class="number">0.88</span>, <span class="number">0.75</span>, <span class="number">1.0</span>);
+        StradaGUI::LibUI::<span class="func">draw_text</span>(<span class="sigil">$ctx</span>, <span class="string">"Strada Canvas"</span>, <span class="number">20.0</span>, <span class="number">20.0</span>, <span class="number">300.0</span>, <span class="string">""</span>, <span class="number">15.0</span>,
+                         <span class="number">0.95</span>, <span class="number">0.95</span>, <span class="number">1.0</span>, <span class="number">1.0</span>, StradaGUI::LibUI::<span class="func">TEXT_ALIGN_LEFT</span>());
     },
     <span class="string">"mouse_event"</span> =&gt; <span class="keyword">func</span> (<span class="type">int</span> <span class="sigil">$a</span>, <span class="type">scalar</span> <span class="sigil">$ev</span>) <span class="type">void</span> {
         <span class="keyword">if</span> (<span class="sigil">$ev</span>-&gt;{<span class="string">"down"</span>} == <span class="number">1</span>) {
-            libui::<span class="func">area_queue_redraw_all</span>(<span class="sigil">$a</span>);
+            StradaGUI::LibUI::<span class="func">area_queue_redraw_all</span>(<span class="sigil">$a</span>);
         }
     }
 });</code></pre>
