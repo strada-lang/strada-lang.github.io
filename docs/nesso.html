@@ -65,28 +65,36 @@
             </div>
 
             <h1>Nesso <span>ORM</span></h1>
-            <p class="subtitle">A lightweight Object-Relational Mapper for Strada, built on DBI.</p>
+            <p class="subtitle">An Object-Relational Mapper for Strada, built on DBI.</p>
 
             <h2>Overview</h2>
 
-            <p>Nesso provides a thin, practical model layer over DBI. It offers:</p>
+            <p>Nesso maps database tables to models and rows to records. It is written for SQLite, MySQL and PostgreSQL (see <a href="#databases">what has been tested</a>), and offers:</p>
 
             <div class="card-grid">
                 <div class="card">
-                    <h4>Schema Definition</h4>
-                    <p>Define models with tables, columns, and primary keys.</p>
+                    <h4>Models</h4>
+                    <p>Columns, types, validation rules and hooks in one definition.</p>
                 </div>
                 <div class="card">
-                    <h4>CRUD Operations</h4>
-                    <p>Create, read, update, and delete records with simple method calls.</p>
+                    <h4>Queries</h4>
+                    <p>Conditions, joins, totals and grouping, without writing SQL.</p>
                 </div>
                 <div class="card">
                     <h4>Relationships</h4>
-                    <p>Define has_many, belongs_to, and has_one relationships between models.</p>
+                    <p>has_many, belongs_to, has_one and many_to_many, loaded together to avoid one query per record.</p>
+                </div>
+                <div class="card">
+                    <h4>Safe Saves</h4>
+                    <p>Nested transactions, detection of simultaneous edits, and an exception for every failure.</p>
+                </div>
+                <div class="card">
+                    <h4>Tables</h4>
+                    <p>Create tables from your models, and change them with migrations.</p>
                 </div>
                 <div class="card">
                     <h4>Two Styles</h4>
-                    <p>Use Data Mapper style or ActiveRecord style based on preference.</p>
+                    <p><code>$n-&gt;save($user)</code> or <code>$user-&gt;save()</code>, as you prefer.</p>
                 </div>
             </div>
 
@@ -95,24 +103,23 @@
             <pre><code><span class="keyword">use</span> <span class="keyword">lib</span> <span class="string">"lib"</span>;
 <span class="keyword">use</span> <span class="type">DBI</span>;
 <span class="keyword">use</span> <span class="type">Nesso</span>;
-<span class="keyword">use</span> <span class="type">Nesso::Record</span>;    <span class="comment"># For ActiveRecord-style methods</span>
+<span class="keyword">use</span> <span class="type">Nesso::Record</span>;    <span class="comment"># For $user-&gt;save() and friends</span>
 
 <span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
-    <span class="comment"># Connect to database and create Nesso instance</span>
+    <span class="comment"># Connect to the database and create a Nesso instance</span>
     <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$db</span> = <span class="type">DBI</span>::<span class="func">connect</span>(<span class="string">"dbi:SQLite:app.db"</span>, <span class="string">""</span>, <span class="string">""</span>);
     <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$n</span> = <span class="type">Nesso</span>::<span class="func">new</span>(<span class="sigil">$db</span>);
-    <span class="type">DBI</span>::<span class="func">do_sql</span>(<span class="sigil">$db</span>, <span class="string">"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, email TEXT)"</span>);
+    <span class="type">DBI</span>::<span class="func">do_sql</span>(<span class="sigil">$db</span>, <span class="string">"CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY, username TEXT, email TEXT)"</span>);
 
     <span class="comment"># Define a model</span>
     <span class="sigil">$n</span>-&gt;<span class="func">define</span>(<span class="string">"users"</span>, {
-        <span class="string">"table"</span>   =&gt; <span class="string">"users"</span>,
-        <span class="string">"columns"</span> =&gt; [<span class="string">"id"</span>, <span class="string">"username"</span>, <span class="string">"email"</span>],
-        <span class="string">"primary"</span> =&gt; <span class="string">"id"</span>
+        <span class="string">"columns"</span> =&gt; [<span class="string">"id"</span>, <span class="string">"username"</span>, <span class="string">"email"</span>]
     });
 
     <span class="comment"># Create and save a record</span>
     <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$user</span> = <span class="sigil">$n</span>-&gt;<span class="func">create</span>(<span class="string">"users"</span>, { <span class="string">"username"</span> =&gt; <span class="string">"alice"</span> });
-    <span class="sigil">$user</span>-&gt;<span class="func">save</span>();    <span class="comment"># ActiveRecord style</span>
+    <span class="sigil">$user</span>-&gt;<span class="func">save</span>();
 
     <span class="comment"># Query records</span>
     <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$found</span> = <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"users"</span>, <span class="number">1</span>);
@@ -120,145 +127,262 @@
     <span class="keyword">return</span> <span class="number">0</span>;
 }</code></pre>
 
+            <h2>Errors</h2>
+
+            <p>Everything that goes wrong throws a string that starts with <code>"Nesso: "</code>: a failed statement, a record that is not valid, or a column, option, operator or relation that does not exist. So <code>save()</code> either saved the record or threw.</p>
+
+            <pre><code><span class="keyword">try</span> {
+    <span class="sigil">$user</span>-&gt;<span class="func">save</span>();
+} <span class="keyword">catch</span> (<span class="sigil">$e</span>) {
+    <span class="func">say</span>(<span class="string">"not saved: "</span> . <span class="sigil">$e</span>);
+}</code></pre>
+
             <h2>Defining Models</h2>
 
-            <p>Use <code>define()</code> to register a model with its schema:</p>
+            <p>Only <code>columns</code> is required. The table is named like the model and the primary key is <code>id</code> unless you say otherwise:</p>
 
             <pre><code><span class="sigil">$n</span>-&gt;<span class="func">define</span>(<span class="string">"users"</span>, {
-    <span class="string">"table"</span>   =&gt; <span class="string">"users"</span>,           <span class="comment"># Database table name</span>
-    <span class="string">"columns"</span> =&gt; [<span class="string">"id"</span>, <span class="string">"username"</span>, <span class="string">"email"</span>, <span class="string">"created_at"</span>],
-    <span class="string">"primary"</span> =&gt; <span class="string">"id"</span>              <span class="comment"># Primary key column</span>
+    <span class="string">"table"</span>      =&gt; <span class="string">"users"</span>,      <span class="comment"># Default: the model's name</span>
+    <span class="string">"primary"</span>    =&gt; <span class="string">"id"</span>,         <span class="comment"># Default: "id"; a list for a composite key</span>
+    <span class="string">"columns"</span>    =&gt; [<span class="string">"id"</span>, <span class="string">"username"</span>, <span class="string">"email"</span>, <span class="string">"age"</span>, <span class="string">"status"</span>, <span class="string">"prefs"</span>,
+                     <span class="string">"password_hash"</span>, <span class="string">"created_at"</span>, <span class="string">"updated_at"</span>],
+    <span class="string">"timestamps"</span> =&gt; <span class="number">1</span>,            <span class="comment"># Fill in created_at and updated_at (UTC)</span>
+    <span class="string">"hidden"</span>     =&gt; [<span class="string">"password_hash"</span>],    <span class="comment"># Left out of to_hash() and to_json()</span>
+    <span class="string">"types"</span>      =&gt; {
+        <span class="string">"username"</span> =&gt; { <span class="string">"type"</span> =&gt; <span class="string">"str"</span>, <span class="string">"size"</span> =&gt; <span class="number">40</span>, <span class="string">"null"</span> =&gt; <span class="number">0</span> },
+        <span class="string">"email"</span>    =&gt; { <span class="string">"type"</span> =&gt; <span class="string">"str"</span>, <span class="string">"unique"</span> =&gt; <span class="number">1</span> },
+        <span class="string">"age"</span>      =&gt; <span class="string">"int"</span>,
+        <span class="string">"status"</span>   =&gt; { <span class="string">"type"</span> =&gt; <span class="string">"str"</span>, <span class="string">"default"</span> =&gt; <span class="string">"active"</span> },
+        <span class="string">"prefs"</span>    =&gt; <span class="string">"json"</span>,
+        <span class="string">"password_hash"</span> =&gt; <span class="string">"str"</span>
+    }
 });
 
 <span class="sigil">$n</span>-&gt;<span class="func">define</span>(<span class="string">"posts"</span>, {
-    <span class="string">"table"</span>   =&gt; <span class="string">"posts"</span>,
-    <span class="string">"columns"</span> =&gt; [<span class="string">"id"</span>, <span class="string">"user_id"</span>, <span class="string">"title"</span>, <span class="string">"body"</span>],
-    <span class="string">"primary"</span> =&gt; <span class="string">"id"</span>
+    <span class="string">"columns"</span> =&gt; [<span class="string">"id"</span>, <span class="string">"user_id"</span>, <span class="string">"title"</span>, <span class="string">"body"</span>, <span class="string">"views"</span>],
+    <span class="string">"types"</span>   =&gt; {
+        <span class="string">"user_id"</span> =&gt; { <span class="string">"type"</span> =&gt; <span class="string">"int"</span>, <span class="string">"references"</span> =&gt; <span class="string">"users"</span> },
+        <span class="string">"title"</span>   =&gt; <span class="string">"str"</span>,
+        <span class="string">"body"</span>    =&gt; <span class="string">"text"</span>,
+        <span class="string">"views"</span>   =&gt; { <span class="string">"type"</span> =&gt; <span class="string">"int"</span>, <span class="string">"default"</span> =&gt; <span class="number">0</span> }
+    }
 });</code></pre>
+
+            <h3>Column types</h3>
+
+            <p>Types are optional. A type is a name, or a hash with <code>type</code>, <code>size</code>, <code>null</code>, <code>unique</code>, <code>default</code> and <code>references</code>; those extra settings are used when Nesso <a href="#tables">creates the table</a>.</p>
+
+            <table>
+                <thead>
+                    <tr><th>Type</th><th>In your program</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>int</code>, <code>num</code></td><td>Checked and converted to numbers</td></tr>
+                    <tr><td><code>bool</code></td><td>1 or 0</td></tr>
+                    <tr><td><code>json</code></td><td>A hash or list, stored as JSON; <code>save()</code> notices changes inside it</td></tr>
+                    <tr><td><code>uuid</code></td><td>A string; as a primary key it is filled in on insert</td></tr>
+                    <tr><td><code>str</code>, <code>text</code>, <code>decimal</code>, <code>datetime</code>, <code>date</code>, <code>blob</code></td><td>Kept as strings</td></tr>
+                </tbody>
+            </table>
+
+            <h3>More model options</h3>
+
+            <table>
+                <thead>
+                    <tr><th>Option</th><th>Meaning</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>validate</code></td><td><a href="#validation">Rules</a> checked before every save</td></tr>
+                    <tr><td><code>hooks</code></td><td><a href="#hooks">Functions</a> called around saving, deleting and loading</td></tr>
+                    <tr><td><code>class</code></td><td>Your own <a href="#classes">record class</a></td></tr>
+                    <tr><td><code>soft_delete</code></td><td>Deleting <a href="#soft-delete">only marks the row</a></td></tr>
+                    <tr><td><code>version</code></td><td>Detects <a href="#versions">simultaneous edits</a></td></tr>
+                    <tr><td><code>refresh</code></td><td>0 skips the query that reads database defaults back after an insert</td></tr>
+                </tbody>
+            </table>
 
             <h2>CRUD Operations</h2>
 
             <h3>Create</h3>
-            <p>Create a new record object (not saved until you call <code>save()</code>):</p>
+
+            <p>A new record is not in the database until you save it. After the insert, columns you left out hold the database's defaults:</p>
+
             <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$user</span> = <span class="sigil">$n</span>-&gt;<span class="func">create</span>(<span class="string">"users"</span>, {
     <span class="string">"username"</span> =&gt; <span class="string">"alice"</span>,
-    <span class="string">"email"</span>    =&gt; <span class="string">"alice@example.com"</span>
+    <span class="string">"email"</span>    =&gt; <span class="string">"alice@example.com"</span>,
+    <span class="string">"age"</span>      =&gt; <span class="number">30</span>,
+    <span class="string">"prefs"</span>    =&gt; { <span class="string">"theme"</span> =&gt; <span class="string">"dark"</span> }
 });
-
-<span class="comment"># Data Mapper style</span>
-<span class="sigil">$n</span>-&gt;<span class="func">save</span>(<span class="sigil">$user</span>);
-
-<span class="comment"># Or ActiveRecord style (requires Nesso::Record)</span>
-<span class="sigil">$user</span>-&gt;<span class="func">save</span>();</code></pre>
+<span class="sigil">$user</span>-&gt;<span class="func">save</span>();                 <span class="comment"># Or: $n-&gt;save($user);</span>
+<span class="func">say</span>(<span class="sigil">$user</span>-&gt;{<span class="string">"status"</span>});        <span class="comment"># active</span></code></pre>
 
             <h3>Read</h3>
-            <pre><code><span class="comment"># Find by primary key</span>
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$user</span> = <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"users"</span>, <span class="number">42</span>);
 
-<span class="comment"># Find first matching record</span>
+            <pre><code><span class="comment"># By primary key; undef if there is none</span>
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$user</span> = <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"users"</span>, <span class="number">1</span>);
+
+<span class="comment"># The first match, or undef</span>
 <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$alice</span> = <span class="sigil">$n</span>-&gt;<span class="func">find_by</span>(<span class="string">"users"</span>, { <span class="string">"username"</span> =&gt; <span class="string">"alice"</span> });
 
-<span class="comment"># Find all matching records</span>
+<span class="comment"># All matches, as an array reference</span>
 <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$active</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"users"</span>, { <span class="string">"status"</span> =&gt; <span class="string">"active"</span> });
 
-<span class="comment"># Get all records</span>
+<span class="comment"># Everything</span>
 <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$all</span> = <span class="sigil">$n</span>-&gt;<span class="func">all</span>(<span class="string">"users"</span>);
 
-<span class="comment"># Count records</span>
-<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$count</span> = <span class="sigil">$n</span>-&gt;<span class="func">count</span>(<span class="string">"users"</span>, { <span class="string">"status"</span> =&gt; <span class="string">"active"</span> });</code></pre>
+<span class="comment"># Find it, or insert it</span>
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$carol</span> = <span class="sigil">$n</span>-&gt;<span class="func">find_or_create</span>(<span class="string">"users"</span>, { <span class="string">"username"</span> =&gt; <span class="string">"carol"</span> });</code></pre>
 
             <h3>Update</h3>
-            <pre><code><span class="comment"># Modify and save</span>
-<span class="sigil">$user</span>-&gt;{<span class="string">"email"</span>} = <span class="string">"newemail@example.com"</span>;
+
+            <pre><code><span class="sigil">$user</span>-&gt;{<span class="string">"email"</span>} = <span class="string">"new@example.com"</span>;
 <span class="sigil">$user</span>-&gt;<span class="func">save</span>();
 
-<span class="comment"># Or use update() for multiple fields at once</span>
-<span class="sigil">$user</span>-&gt;<span class="func">update</span>({
-    <span class="string">"email"</span>    =&gt; <span class="string">"new@example.com"</span>,
-    <span class="string">"username"</span> =&gt; <span class="string">"alice2"</span>
-});</code></pre>
+<span class="comment"># Or set several columns and save in one step</span>
+<span class="sigil">$user</span>-&gt;<span class="func">update</span>({ <span class="string">"email"</span> =&gt; <span class="string">"alice@example.com"</span>, <span class="string">"age"</span> =&gt; <span class="number">31</span> });</code></pre>
+
+            <p>Only the columns you changed are written. If nothing changed, no query runs.</p>
 
             <h3>Delete</h3>
-            <pre><code><span class="comment"># Data Mapper style</span>
-<span class="sigil">$n</span>-&gt;<span class="func">delete</span>(<span class="sigil">$user</span>);
 
-<span class="comment"># Or ActiveRecord style</span>
-<span class="sigil">$user</span>-&gt;<span class="func">delete</span>();</code></pre>
+            <pre><code><span class="sigil">$user</span>-&gt;<span class="func">delete</span>();               <span class="comment"># Or: $n-&gt;delete($user);</span></code></pre>
 
-            <h2>Query Options</h2>
+            <h2>Conditions</h2>
 
-            <p>Use special directives in conditions for ordering, limiting, and pagination:</p>
+            <p>Each key in a conditions hash is a column. The value says how to compare:</p>
 
-            <pre><code><span class="comment"># Order by column</span>
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$recent</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"posts"</span>, {
-    <span class="string">"status"</span>  =&gt; <span class="string">"published"</span>,
-    <span class="string">"_order"</span>  =&gt; <span class="string">"created_at DESC"</span>
+            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$rows</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"users"</span>, {
+    <span class="string">"status"</span>   =&gt; <span class="string">"active"</span>,                  <span class="comment"># status = ?</span>
+    <span class="string">"username"</span> =&gt; [<span class="string">"alice"</span>, <span class="string">"bob"</span>],          <span class="comment"># username IN (?, ?)</span>
+    <span class="string">"age"</span>      =&gt; { <span class="string">"&gt;="</span> =&gt; <span class="number">18</span>, <span class="string">"&lt;"</span> =&gt; <span class="number">65</span> }, <span class="comment"># age &gt;= ? AND age &lt; ?</span>
+    <span class="string">"email"</span>    =&gt; { <span class="string">"LIKE"</span> =&gt; <span class="string">"%@example.com"</span> }
 });
 
-<span class="comment"># Limit results</span>
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$top10</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"posts"</span>, {
-    <span class="string">"_order"</span> =&gt; <span class="string">"views DESC"</span>,
-    <span class="string">"_limit"</span> =&gt; <span class="number">10</span>
-});
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$no_email</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"users"</span>, { <span class="string">"email"</span> =&gt; undef });    <span class="comment"># email IS NULL</span></code></pre>
 
-<span class="comment"># Pagination</span>
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$page2</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"posts"</span>, {
-    <span class="string">"_order"</span>  =&gt; <span class="string">"created_at DESC"</span>,
+            <p>The operators are <code>=</code>, <code>!=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>LIKE</code>, <code>ILIKE</code> (ignores case), <code>IN</code>, <code>BETWEEN</code>, <code>IS NULL</code>, and <code>NOT LIKE</code>, <code>NOT ILIKE</code>, <code>NOT IN</code>, <code>IS NOT NULL</code>. Values are always bound as parameters, and unknown columns and operators throw, so user input in a value cannot inject SQL.</p>
+
+            <h3>Or, and, not</h3>
+
+            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$rows</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"users"</span>, {
+    <span class="string">"status"</span> =&gt; <span class="string">"active"</span>,
+    <span class="string">"_or"</span>    =&gt; [{ <span class="string">"age"</span> =&gt; { <span class="string">"&lt;"</span> =&gt; <span class="number">18</span> } }, { <span class="string">"age"</span> =&gt; { <span class="string">"&gt;"</span> =&gt; <span class="number">30</span> } }],
+    <span class="string">"_not"</span>   =&gt; { <span class="string">"username"</span> =&gt; <span class="string">"admin"</span> }
+});</code></pre>
+
+            <h3>Sorting and paging</h3>
+
+            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$page2</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"posts"</span>, {
+    <span class="string">"_order"</span>  =&gt; <span class="string">"views DESC, id"</span>,
     <span class="string">"_limit"</span>  =&gt; <span class="number">20</span>,
     <span class="string">"_offset"</span> =&gt; <span class="number">20</span>
 });</code></pre>
 
-            <p>Every other key in a conditions hash must be a declared column (an unknown column throws). A value can be a scalar (<code>col = ?</code>), <code>undef</code> (<code>IS NULL</code>), an array ref (<code>IN (...)</code>) or a hash of operators; all values are bound as parameters:</p>
+            <h3>Choosing columns</h3>
 
-            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$some</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"users"</span>, { <span class="string">"username"</span> =&gt; [<span class="string">"alice"</span>, <span class="string">"bob"</span>] });
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$adults</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"users"</span>, { <span class="string">"age"</span> =&gt; { <span class="string">"&gt;="</span> =&gt; <span class="number">18</span>, <span class="string">"&lt;"</span> =&gt; <span class="number">65</span> } });</code></pre>
+            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$names</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"users"</span>, {
+    <span class="string">"_select"</span>   =&gt; [<span class="string">"id"</span>, <span class="string">"username"</span>],
+    <span class="string">"_distinct"</span> =&gt; <span class="number">1</span>
+});</code></pre>
+
+            <h2>Totals and Grouping</h2>
+
+            <pre><code><span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$count</span> = <span class="sigil">$n</span>-&gt;<span class="func">count</span>(<span class="string">"users"</span>, { <span class="string">"status"</span> =&gt; <span class="string">"active"</span> });
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$views</span> = <span class="sigil">$n</span>-&gt;<span class="func">sum</span>(<span class="string">"posts"</span>, <span class="string">"views"</span>);
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$oldest</span> = <span class="sigil">$n</span>-&gt;<span class="func">max</span>(<span class="string">"users"</span>, <span class="string">"age"</span>);             <span class="comment"># Also: min, avg</span>
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$emails</span> = <span class="sigil">$n</span>-&gt;<span class="func">pluck</span>(<span class="string">"users"</span>, <span class="string">"email"</span>);         <span class="comment"># The values of one column</span>
+
+<span class="comment"># Per user: how many posts, and how many views in total</span>
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$stats</span> = <span class="sigil">$n</span>-&gt;<span class="func">group</span>(<span class="string">"posts"</span>, <span class="string">"user_id"</span>,
+    { <span class="string">"posts"</span> =&gt; [<span class="string">"count"</span>, <span class="string">"*"</span>], <span class="string">"total"</span> =&gt; [<span class="string">"sum"</span>, <span class="string">"views"</span>] },
+    { <span class="string">"_having"</span> =&gt; { <span class="string">"total"</span> =&gt; { <span class="string">"&gt;"</span> =&gt; <span class="number">100</span> } }, <span class="string">"_order"</span> =&gt; <span class="string">"total DESC"</span> });
+
+<span class="keyword">foreach</span> <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$row</span> (<span class="sigil">@{$stats}</span>) {
+    <span class="func">say</span>(<span class="sigil">$row</span>-&gt;{<span class="string">"user_id"</span>} . <span class="string">": "</span> . <span class="sigil">$row</span>-&gt;{<span class="string">"posts"</span>} . <span class="string">" posts, "</span> . <span class="sigil">$row</span>-&gt;{<span class="string">"total"</span>} . <span class="string">" views"</span>);
+}</code></pre>
+
+            <h2 id="bulk">Changing Many Rows</h2>
+
+            <p>These run one statement without loading the records. They return the number of rows, and skip validation, hooks and timestamps:</p>
+
+            <pre><code><span class="sigil">$n</span>-&gt;<span class="func">update_all</span>(<span class="string">"posts"</span>, { <span class="string">"views"</span> =&gt; { <span class="string">"&lt;"</span> =&gt; <span class="number">10</span> } }, { <span class="string">"views"</span> =&gt; <span class="number">0</span> });
+<span class="sigil">$n</span>-&gt;<span class="func">delete_all</span>(<span class="string">"posts"</span>, { <span class="string">"views"</span> =&gt; <span class="number">0</span> });</code></pre>
+
+            <div class="tip">
+                <strong>Careful:</strong> empty conditions (<code>{}</code>) match every row.
+            </div>
 
             <h2>Relationships</h2>
 
-            <p>Nesso supports three types of relationships:</p>
-
-            <h3>has_many</h3>
-            <p>One-to-many relationship (e.g., a user has many posts):</p>
             <pre><code><span class="comment"># A user has many posts (posts.user_id references users.id)</span>
 <span class="sigil">$n</span>-&gt;<span class="func">has_many</span>(<span class="string">"users"</span>, <span class="string">"posts"</span>, <span class="string">"user_id"</span>);
 
-<span class="comment"># Fetch user's posts</span>
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$user</span> = <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"users"</span>, <span class="number">1</span>);
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$posts</span> = <span class="sigil">$n</span>-&gt;<span class="func">related</span>(<span class="sigil">$user</span>, <span class="string">"posts"</span>);   <span class="comment"># Returns array</span>
-<span class="comment"># Or: $posts = $user->related("posts");</span>
-
-<span class="keyword">foreach</span> <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$post</span> (<span class="sigil">@{$posts}</span>) {
-    <span class="func">say</span>(<span class="sigil">$post</span>-&gt;{<span class="string">"title"</span>});
-}</code></pre>
-
-            <h3>belongs_to</h3>
-            <p>Many-to-one relationship (e.g., a post belongs to an author):</p>
-            <pre><code><span class="comment"># A post belongs to an author (posts.user_id references users.id)</span>
+<span class="comment"># A post belongs to an author</span>
 <span class="sigil">$n</span>-&gt;<span class="func">belongs_to</span>(<span class="string">"posts"</span>, <span class="string">"author"</span>, <span class="string">"users"</span>, <span class="string">"user_id"</span>);
 
-<span class="comment"># Fetch post's author</span>
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$post</span> = <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"posts"</span>, <span class="number">1</span>);
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$author</span> = <span class="sigil">$post</span>-&gt;<span class="func">related</span>(<span class="string">"author"</span>);   <span class="comment"># Returns single record</span>
-<span class="func">say</span>(<span class="string">"Written by: "</span> . <span class="sigil">$author</span>-&gt;{<span class="string">"username"</span>});</code></pre>
-
-            <h3>has_one</h3>
-            <p>One-to-one relationship (e.g., a user has one profile):</p>
-            <pre><code><span class="comment"># A user has one profile (profiles.user_id references users.id)</span>
+<span class="comment"># A user has one profile (profiles.user_id references users.id)</span>
 <span class="sigil">$n</span>-&gt;<span class="func">has_one</span>(<span class="string">"users"</span>, <span class="string">"profile"</span>, <span class="string">"profiles"</span>, <span class="string">"user_id"</span>);
 
-<span class="comment"># Fetch user's profile</span>
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$profile</span> = <span class="sigil">$user</span>-&gt;<span class="func">related</span>(<span class="string">"profile"</span>);  <span class="comment"># Returns single record or undef</span>
-<span class="keyword">if</span> (<span class="func">defined</span>(<span class="sigil">$profile</span>)) {
-    <span class="func">say</span>(<span class="sigil">$profile</span>-&gt;{<span class="string">"bio"</span>});
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$user</span> = <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"users"</span>, <span class="number">1</span>);
+<span class="keyword">foreach</span> <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$post</span> (@{<span class="sigil">$user</span>-&gt;<span class="func">related</span>(<span class="string">"posts"</span>)}) {    <span class="comment"># A list</span>
+    <span class="func">say</span>(<span class="sigil">$post</span>-&gt;{<span class="string">"title"</span>});
+}
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$profile</span> = <span class="sigil">$user</span>-&gt;<span class="func">related</span>(<span class="string">"profile"</span>);           <span class="comment"># One record, or undef</span>
+
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$post</span> = <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"posts"</span>, <span class="number">1</span>);
+<span class="func">say</span>(<span class="string">"Written by: "</span> . <span class="sigil">$post</span>-&gt;<span class="func">related</span>(<span class="string">"author"</span>)-&gt;{<span class="string">"username"</span>});</code></pre>
+
+            <h3>many_to_many</h3>
+
+            <p>For relations that go through a table of links, name that table and its two key columns:</p>
+
+            <pre><code><span class="sigil">$n</span>-&gt;<span class="func">many_to_many</span>(<span class="string">"posts"</span>, <span class="string">"tags"</span>, <span class="string">"tags"</span>, <span class="string">"post_tags"</span>, <span class="string">"post_id"</span>, <span class="string">"tag_id"</span>);
+
+<span class="sigil">$post</span>-&gt;<span class="func">attach</span>(<span class="string">"tags"</span>, <span class="sigil">$tag</span>);          <span class="comment"># Records or keys, one or a list</span>
+<span class="sigil">$post</span>-&gt;<span class="func">detach</span>(<span class="string">"tags"</span>, [<span class="number">2</span>, <span class="number">3</span>]);
+<span class="sigil">$post</span>-&gt;<span class="func">set_related</span>(<span class="string">"tags"</span>, [<span class="number">1</span>, <span class="number">2</span>]);   <span class="comment"># Exactly these</span></code></pre>
+
+            <h3>When the owner is deleted</h3>
+
+            <pre><code><span class="sigil">$n</span>-&gt;<span class="func">has_many</span>(<span class="string">"users"</span>, <span class="string">"articles"</span>, <span class="string">"user_id"</span>, {
+    <span class="string">"model"</span>     =&gt; <span class="string">"posts"</span>,      <span class="comment"># The relation has another name than the model</span>
+    <span class="string">"on_delete"</span> =&gt; <span class="string">"delete"</span>
+});</code></pre>
+
+            <p><code>on_delete</code> is <code>"delete"</code> (the related records go too), <code>"nullify"</code> (their foreign key becomes NULL) or <code>"restrict"</code> (deleting the owner throws while there are any). Without it, related records are left alone.</p>
+
+            <h3>Loading relations together</h3>
+
+            <p>Calling <code>related()</code> in a loop runs one query per record. Name the relations in <code>_with</code> and they are loaded with one query each, however many records there are:</p>
+
+            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$users</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"users"</span>, {
+    <span class="string">"status"</span> =&gt; <span class="string">"active"</span>,
+    <span class="string">"_with"</span>  =&gt; [<span class="string">"posts.tags"</span>, <span class="string">"profile"</span>]    <span class="comment"># Posts, their tags, and profiles</span>
+});
+<span class="keyword">foreach</span> <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$u</span> (<span class="sigil">@{$users}</span>) {
+    <span class="func">say</span>(<span class="sigil">$u</span>-&gt;{<span class="string">"username"</span>} . <span class="string">": "</span> . <span class="type">scalar</span>(@{<span class="sigil">$u</span>-&gt;<span class="func">related</span>(<span class="string">"posts"</span>)}));    <span class="comment"># No query</span>
 }</code></pre>
+
+            <p><code>$n-&gt;preload($records, "posts")</code> does the same for records you already have.</p>
+
+            <h3>Joins</h3>
+
+            <p>Join a relation to use its columns in conditions, sorting and <code>_select</code>:</p>
+
+            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$posts</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"posts"</span>, {
+    <span class="string">"_join"</span>           =&gt; <span class="string">"author"</span>,
+    <span class="string">"author.username"</span> =&gt; <span class="string">"alice"</span>,
+    <span class="string">"_order"</span>          =&gt; <span class="string">"author.username, title"</span>
+});</code></pre>
+
+            <p><code>_left_join</code> keeps records that have no match. Joining a "many" relation gives a record once per match; add <code>_distinct</code>.</p>
 
             <h2>Transactions</h2>
 
-            <p>Wrap multiple operations in a transaction for atomicity. The closure passed to <code>transaction()</code> runs within a database transaction &mdash; if it succeeds, changes are committed; if it throws, changes are rolled back:</p>
+            <p>If the function returns, its changes are committed. If it throws, they are rolled back and the exception continues:</p>
 
             <pre><code><span class="sigil">$n</span>-&gt;<span class="func">transaction</span>(<span class="keyword">func</span> () {
-    <span class="comment"># All operations here are atomic</span>
-    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$user</span> = <span class="sigil">$n</span>-&gt;<span class="func">create</span>(<span class="string">"users"</span>, { <span class="string">"username"</span> =&gt; <span class="string">"bob"</span> });
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$user</span> = <span class="sigil">$n</span>-&gt;<span class="func">create</span>(<span class="string">"users"</span>, { <span class="string">"username"</span> =&gt; <span class="string">"dave"</span> });
     <span class="sigil">$user</span>-&gt;<span class="func">save</span>();
 
     <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$post</span> = <span class="sigil">$n</span>-&gt;<span class="func">create</span>(<span class="string">"posts"</span>, {
@@ -266,200 +390,257 @@
         <span class="string">"title"</span>   =&gt; <span class="string">"First post"</span>
     });
     <span class="sigil">$post</span>-&gt;<span class="func">save</span>();
-
-    <span class="comment"># If anything throws, both operations are rolled back</span>
+    <span class="comment"># If anything throws, neither is saved</span>
 });</code></pre>
 
-            <h2>ActiveRecord Methods</h2>
+            <p>Transactions nest. When an inner one fails and you catch the error, only the inner work is undone.</p>
 
-            <p>When you <code>use Nesso::Record</code>, records gain these instance methods:</p>
+            <h3>Deadlocks</h3>
 
-            <table>
-                <thead>
-                    <tr><th>Method</th><th>Description</th><th>Example</th></tr>
-                </thead>
-                <tbody>
-                    <tr><td><code>save()</code></td><td>INSERT or UPDATE the record</td><td><code>$user->save();</code></td></tr>
-                    <tr><td><code>update($attrs)</code></td><td>Update attributes and save</td><td><code>$user->update({"email" => "..."})</code></td></tr>
-                    <tr><td><code>delete()</code></td><td>DELETE the record</td><td><code>$user->delete();</code></td></tr>
-                    <tr><td><code>reload()</code></td><td>Refresh from database</td><td><code>$user->reload();</code></td></tr>
-                    <tr><td><code>related($name)</code></td><td>Fetch related records</td><td><code>$user->related("posts")</code></td></tr>
-                    <tr><td><code>id()</code></td><td>Get primary key value</td><td><code>$user->id()</code></td></tr>
-                    <tr><td><code>model()</code></td><td>Get model name</td><td><code>$user->model()</code></td></tr>
-                    <tr><td><code>is_new()</code></td><td>Check if unsaved</td><td><code>$user->is_new()</code></td></tr>
-                </tbody>
-            </table>
+            <p>When two programs wait for each other's rows, the database ends one of the transactions and undoes all of it. Nesso then refuses every later statement in that transaction, and the commit, so nothing is saved by halves. Run the whole transaction again:</p>
 
-            <h2>Custom Model Classes</h2>
+            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$transfer</span> = <span class="keyword">func</span> () {
+    <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"users"</span>, <span class="sigil">$from</span>)-&gt;<span class="func">update</span>({ <span class="string">"age"</span> =&gt; <span class="number">40</span> });
+    <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"users"</span>, <span class="sigil">$to</span>)-&gt;<span class="func">update</span>({ <span class="string">"age"</span> =&gt; <span class="number">41</span> });
+    <span class="keyword">return</span>;
+};
 
-            <p>Create custom classes that inherit from <code>Nesso::Record</code> to add model-specific methods (this example also needs <code>use crypt;</code> for the password functions):</p>
+<span class="keyword">for</span> (<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$try</span> = <span class="number">1</span>; <span class="sigil">$try</span> &lt;= <span class="number">3</span>; <span class="sigil">$try</span>++) {
+    <span class="keyword">try</span> {
+        <span class="sigil">$n</span>-&gt;<span class="func">transaction</span>(<span class="sigil">$transfer</span>);
+        <span class="keyword">last</span>;
+    } <span class="keyword">catch</span> (<span class="sigil">$e</span>) {
+        <span class="keyword">if</span> (<span class="sigil">$try</span> == <span class="number">3</span> || !(<span class="sigil">$e</span> =~ <span class="string">/deadlock/i</span>)) { <span class="keyword">throw</span> <span class="sigil">$e</span>; }
+    }
+}</code></pre>
+
+            <h2 id="validation">Validation</h2>
+
+            <pre><code><span class="sigil">$n</span>-&gt;<span class="func">define</span>(<span class="string">"members"</span>, {
+    <span class="string">"columns"</span>  =&gt; [<span class="string">"id"</span>, <span class="string">"email"</span>, <span class="string">"age"</span>, <span class="string">"role"</span>, <span class="string">"code"</span>],
+    <span class="string">"validate"</span> =&gt; {
+        <span class="string">"email"</span> =&gt; { <span class="string">"required"</span> =&gt; <span class="number">1</span>, <span class="string">"format"</span> =&gt; <span class="string">qr/@/</span>, <span class="string">"unique"</span> =&gt; <span class="number">1</span> },
+        <span class="string">"age"</span>   =&gt; { <span class="string">"min"</span> =&gt; <span class="number">18</span>, <span class="string">"max"</span> =&gt; <span class="number">120</span> },
+        <span class="string">"role"</span>  =&gt; { <span class="string">"in"</span> =&gt; [<span class="string">"admin"</span>, <span class="string">"user"</span>], <span class="string">"message"</span> =&gt; <span class="string">"must be admin or user"</span> },
+        <span class="string">"code"</span>  =&gt; { <span class="string">"with"</span> =&gt; <span class="keyword">func</span> (<span class="type">scalar</span> <span class="sigil">$value</span>, <span class="type">scalar</span> <span class="sigil">$record</span>) {
+            <span class="keyword">return</span> <span class="sigil">$value</span> eq <span class="string">"x"</span> ? <span class="string">"is taken"</span> : <span class="string">""</span>;
+        } }
+    }
+});
+
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$member</span> = <span class="sigil">$n</span>-&gt;<span class="func">create</span>(<span class="string">"members"</span>, { <span class="string">"email"</span> =&gt; <span class="string">"nobody"</span>, <span class="string">"age"</span> =&gt; <span class="number">12</span>, <span class="string">"code"</span> =&gt; <span class="string">"a"</span> });
+<span class="keyword">if</span> (!<span class="sigil">$member</span>-&gt;<span class="func">valid</span>()) {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$errors</span> = <span class="sigil">$member</span>-&gt;<span class="func">errors</span>();    <span class="comment"># { column =&gt; [messages] }</span>
+    <span class="keyword">foreach</span> <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$col</span> (<span class="func">sort</span>(<span class="func">keys</span>(%{<span class="sigil">$errors</span>}))) {
+        <span class="func">say</span>(<span class="sigil">$col</span> . <span class="string">": "</span> . <span class="func">join</span>(<span class="string">", "</span>, @{<span class="sigil">$errors</span>-&gt;{<span class="sigil">$col</span>}}));
+    }
+}</code></pre>
+
+            <p>The rules are <code>required</code>, <code>min_length</code>, <code>max_length</code>, <code>min</code>, <code>max</code>, <code>in</code>, <code>format</code>, <code>unique</code> and <code>with</code> (your own function, which returns the problem or <code>""</code>). <code>save()</code> checks them too, and throws. <code>unique</code> looks first and saves after, so also add a unique index to stop two programs that save at the same moment.</p>
+
+            <h2 id="hooks">Hooks</h2>
+
+            <p>Give functions in the model's <code>hooks</code>, or write methods of the same names in your record class:</p>
+
+            <pre><code><span class="sigil">$n</span>-&gt;<span class="func">define</span>(<span class="string">"notes"</span>, {
+    <span class="string">"columns"</span> =&gt; [<span class="string">"id"</span>, <span class="string">"title"</span>],
+    <span class="string">"hooks"</span>   =&gt; {
+        <span class="string">"before_save"</span>  =&gt; <span class="keyword">func</span> (<span class="type">scalar</span> <span class="sigil">$note</span>) { <span class="sigil">$note</span>-&gt;{<span class="string">"title"</span>} = <span class="func">trim</span>(<span class="sigil">$note</span>-&gt;{<span class="string">"title"</span>}); <span class="keyword">return</span>; },
+        <span class="string">"after_create"</span> =&gt; <span class="keyword">func</span> (<span class="type">scalar</span> <span class="sigil">$note</span>) { <span class="func">say</span>(<span class="string">"created note "</span> . <span class="sigil">$note</span>-&gt;<span class="func">id</span>()); <span class="keyword">return</span>; }
+    }
+});</code></pre>
+
+            <p>The hooks are <code>before_validate</code>, <code>before_save</code>, <code>before_create</code>, <code>before_update</code>, <code>after_create</code>, <code>after_update</code>, <code>after_save</code>, <code>before_delete</code>, <code>after_delete</code> and <code>after_load</code>. A hook that throws stops the save or delete, which is rolled back.</p>
+
+            <h2 id="soft-delete">Soft Delete</h2>
+
+            <p>With <code>soft_delete</code>, deleting marks the row and keeps it. Marked rows are left out of every query:</p>
+
+            <pre><code><span class="sigil">$n</span>-&gt;<span class="func">define</span>(<span class="string">"documents"</span>, {
+    <span class="string">"columns"</span>     =&gt; [<span class="string">"id"</span>, <span class="string">"title"</span>, <span class="string">"deleted_at"</span>],
+    <span class="string">"types"</span>       =&gt; { <span class="string">"title"</span> =&gt; <span class="string">"str"</span> },
+    <span class="string">"soft_delete"</span> =&gt; <span class="string">"deleted_at"</span>
+});
+<span class="sigil">$n</span>-&gt;<span class="func">create_table</span>(<span class="string">"documents"</span>);
+
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$doc</span> = <span class="sigil">$n</span>-&gt;<span class="func">create</span>(<span class="string">"documents"</span>, { <span class="string">"title"</span> =&gt; <span class="string">"Draft"</span> });
+<span class="sigil">$doc</span>-&gt;<span class="func">save</span>();
+<span class="sigil">$doc</span>-&gt;<span class="func">delete</span>();       <span class="comment"># Marked as deleted</span>
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$trash</span> = <span class="sigil">$n</span>-&gt;<span class="func">where</span>(<span class="string">"documents"</span>, { <span class="string">"_only_deleted"</span> =&gt; <span class="number">1</span> });    <span class="comment"># Or _with_deleted</span>
+<span class="sigil">$doc</span>-&gt;<span class="func">restore</span>();      <span class="comment"># Back again</span>
+<span class="sigil">$doc</span>-&gt;<span class="func">purge</span>();        <span class="comment"># Really removed</span></code></pre>
+
+            <h2 id="versions">Simultaneous Edits</h2>
+
+            <p>Two people open the same page, both change it, and the second save silently wins. A <code>version</code> column prevents that: the second save throws instead.</p>
+
+            <pre><code><span class="sigil">$n</span>-&gt;<span class="func">define</span>(<span class="string">"pages"</span>, {
+    <span class="string">"columns"</span> =&gt; [<span class="string">"id"</span>, <span class="string">"body"</span>, <span class="string">"lock_version"</span>],
+    <span class="string">"types"</span>   =&gt; { <span class="string">"body"</span> =&gt; <span class="string">"text"</span> },
+    <span class="string">"version"</span> =&gt; <span class="string">"lock_version"</span>
+});
+<span class="sigil">$n</span>-&gt;<span class="func">create_table</span>(<span class="string">"pages"</span>);
+<span class="sigil">$n</span>-&gt;<span class="func">create</span>(<span class="string">"pages"</span>, { <span class="string">"body"</span> =&gt; <span class="string">"first"</span> })-&gt;<span class="func">save</span>();
+
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$mine</span> = <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"pages"</span>, <span class="number">1</span>);
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$theirs</span> = <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"pages"</span>, <span class="number">1</span>);
+<span class="sigil">$theirs</span>-&gt;<span class="func">update</span>({ <span class="string">"body"</span> =&gt; <span class="string">"their text"</span> });
+<span class="keyword">try</span> {
+    <span class="sigil">$mine</span>-&gt;<span class="func">update</span>({ <span class="string">"body"</span> =&gt; <span class="string">"my text"</span> });
+} <span class="keyword">catch</span> (<span class="sigil">$e</span>) {
+    <span class="func">say</span>(<span class="sigil">$e</span>);            <span class="comment"># ... was changed by someone else</span>
+    <span class="sigil">$mine</span>-&gt;<span class="func">reload</span>();    <span class="comment"># Read the row again, then decide what to do</span>
+}</code></pre>
+
+            <h2>Records as Data</h2>
+
+            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$hash</span> = <span class="sigil">$user</span>-&gt;<span class="func">to_hash</span>();     <span class="comment"># A plain hash, without "hidden" columns</span>
+<span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$json</span> = <span class="sigil">$user</span>-&gt;<span class="func">to_json</span>();
+<span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$list</span> = <span class="sigil">$n</span>-&gt;<span class="func">to_json</span>(<span class="sigil">$n</span>-&gt;<span class="func">all</span>(<span class="string">"users"</span>));</code></pre>
+
+            <h2 id="classes">Custom Model Classes</h2>
+
+            <p>Inherit from <code>Nesso::Record</code> to add methods of your own (this example also needs <code>use crypt;</code>):</p>
 
             <pre><code><span class="keyword">package</span> <span class="type">User</span>;
 <span class="keyword">inherit</span> <span class="type">Nesso::Record</span>;
 
 <span class="keyword">func</span> <span class="func">set_password</span>(<span class="type">scalar</span> <span class="sigil">$self</span>, <span class="type">str</span> <span class="sigil">$password</span>) <span class="type">void</span> {
-    <span class="sigil">$self</span>-&gt;{<span class="string">"password_hash"</span>} = <span class="type">crypt</span>::<span class="func">hash_password</span>(<span class="sigil">$password</span>);
+    <span class="sigil">$self</span>-&gt;{<span class="string">"password_hash"</span>} = crypt::<span class="func">hash_password</span>(<span class="sigil">$password</span>);
     <span class="sigil">$self</span>-&gt;<span class="func">save</span>();
 }
 
 <span class="keyword">func</span> <span class="func">authenticate</span>(<span class="type">scalar</span> <span class="sigil">$self</span>, <span class="type">str</span> <span class="sigil">$password</span>) <span class="type">int</span> {
-    <span class="keyword">return</span> <span class="type">crypt</span>::<span class="func">verify</span>(<span class="sigil">$password</span>, <span class="sigil">$self</span>-&gt;{<span class="string">"password_hash"</span>});
-}
-
-<span class="keyword">func</span> <span class="func">full_name</span>(<span class="type">scalar</span> <span class="sigil">$self</span>) <span class="type">str</span> {
-    <span class="keyword">return</span> <span class="sigil">$self</span>-&gt;{<span class="string">"first_name"</span>} . <span class="string">" "</span> . <span class="sigil">$self</span>-&gt;{<span class="string">"last_name"</span>};
+    <span class="keyword">return</span> crypt::<span class="func">verify</span>(<span class="sigil">$password</span>, <span class="sigil">$self</span>-&gt;{<span class="string">"password_hash"</span>});
 }</code></pre>
 
-            <p>Specify the custom class in the model definition:</p>
+            <p>Name the class in the model, and its records are <code>User</code> objects:</p>
 
-            <pre><code><span class="sigil">$n</span>-&gt;<span class="func">define</span>(<span class="string">"users"</span>, {
-    <span class="string">"table"</span>   =&gt; <span class="string">"users"</span>,
-    <span class="string">"columns"</span> =&gt; [<span class="string">"id"</span>, <span class="string">"username"</span>, <span class="string">"password_hash"</span>, <span class="string">"first_name"</span>, <span class="string">"last_name"</span>],
-    <span class="string">"primary"</span> =&gt; <span class="string">"id"</span>,
-    <span class="string">"class"</span>   =&gt; <span class="string">"User"</span>   <span class="comment"># Use custom User class</span>
+            <pre><code><span class="sigil">$n</span>-&gt;<span class="func">define</span>(<span class="string">"accounts"</span>, {
+    <span class="string">"columns"</span> =&gt; [<span class="string">"id"</span>, <span class="string">"username"</span>, <span class="string">"password_hash"</span>],
+    <span class="string">"class"</span>   =&gt; <span class="string">"User"</span>
 });
 
-<span class="comment"># Now records are blessed as User objects</span>
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$user</span> = <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"users"</span>, <span class="number">1</span>);
-<span class="sigil">$user</span>-&gt;<span class="func">set_password</span>(<span class="string">"secret123"</span>);    <span class="comment"># Custom method</span>
-<span class="func">say</span>(<span class="sigil">$user</span>-&gt;<span class="func">full_name</span>());              <span class="comment"># Custom method</span>
-<span class="sigil">$user</span>-&gt;<span class="func">save</span>();                        <span class="comment"># Inherited method</span></code></pre>
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$account</span> = <span class="sigil">$n</span>-&gt;<span class="func">create</span>(<span class="string">"accounts"</span>, { <span class="string">"username"</span> =&gt; <span class="string">"alice"</span> });
+<span class="sigil">$account</span>-&gt;<span class="func">set_password</span>(<span class="string">"secret123"</span>);
+<span class="func">say</span>(<span class="sigil">$account</span>-&gt;<span class="func">authenticate</span>(<span class="string">"secret123"</span>));    <span class="comment"># 1</span></code></pre>
 
-            <h2>Debug Mode</h2>
+            <h2 id="tables">Creating Tables</h2>
 
-            <p>Enable SQL logging to see all queries:</p>
+            <p>Nesso can write the SQL for a model whose columns have types:</p>
 
-            <pre><code><span class="sigil">$n</span>-&gt;<span class="func">set_debug</span>(<span class="number">1</span>);
+            <pre><code><span class="sigil">$n</span>-&gt;<span class="func">create_table</span>(<span class="string">"users"</span>);
+<span class="sigil">$n</span>-&gt;<span class="func">add_index</span>(<span class="string">"users"</span>, [<span class="string">"name"</span>, <span class="string">"city"</span>], <span class="number">1</span>);    <span class="comment"># 1: unique</span>
+<span class="sigil">$n</span>-&gt;<span class="func">drop_index</span>(<span class="string">"users"</span>, [<span class="string">"name"</span>, <span class="string">"city"</span>]);
+<span class="sigil">$n</span>-&gt;<span class="func">drop_column</span>(<span class="string">"users"</span>, <span class="string">"phone"</span>);
+<span class="sigil">$n</span>-&gt;<span class="func">add_column</span>(<span class="string">"users"</span>, <span class="string">"phone"</span>);               <span class="comment"># A column the model declares</span>
+<span class="sigil">$n</span>-&gt;<span class="func">drop_table</span>(<span class="string">"users"</span>);</code></pre>
 
-<span class="comment"># Now all queries are logged:</span>
-<span class="comment"># [Nesso] SQL: SELECT * FROM "users" WHERE "id" = ?</span>
-<span class="comment"># [Nesso] PARAMS: ["1"]</span>
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$user</span> = <span class="sigil">$n</span>-&gt;<span class="func">find</span>(<span class="string">"users"</span>, <span class="number">1</span>);
+            <p><code>create_table_sql("users")</code> returns the statement without running it.</p>
 
-<span class="sigil">$n</span>-&gt;<span class="func">set_debug</span>(<span class="number">0</span>);  <span class="comment"># Disable logging</span></code></pre>
+            <h2>Migrations</h2>
 
-            <h2>Raw SQL Queries</h2>
+            <p>A migration is a change that must run once in every copy of your database. <code>Nesso::Migrate</code> remembers which ones have run, in the table <code>nesso_migrations</code>:</p>
 
-            <p>For complex queries, use <code>query()</code>:</p>
+            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$m</span> = <span class="type">Nesso::Migrate</span>::<span class="func">new</span>(<span class="sigil">$n</span>);    <span class="comment"># Needs: use Nesso::Migrate;</span>
 
-            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$stats</span> = <span class="sigil">$n</span>-&gt;<span class="func">query</span>(
-    <span class="string">"SELECT status, COUNT(*) as count FROM users GROUP BY status"</span>,
-    []
-);
+<span class="sigil">$m</span>-&gt;<span class="func">add</span>(<span class="string">"2026-01-05 create users"</span>,
+    <span class="keyword">func</span> (<span class="type">scalar</span> <span class="sigil">$n</span>) { <span class="sigil">$n</span>-&gt;<span class="func">create_table</span>(<span class="string">"users"</span>); <span class="keyword">return</span>; },
+    <span class="keyword">func</span> (<span class="type">scalar</span> <span class="sigil">$n</span>) { <span class="sigil">$n</span>-&gt;<span class="func">drop_table</span>(<span class="string">"users"</span>); <span class="keyword">return</span>; });
 
+<span class="sigil">$m</span>-&gt;<span class="func">add</span>(<span class="string">"2026-02-11 index names"</span>,
+    <span class="keyword">func</span> (<span class="type">scalar</span> <span class="sigil">$n</span>) { <span class="sigil">$n</span>-&gt;<span class="func">add_index</span>(<span class="string">"users"</span>, <span class="string">"name"</span>); <span class="keyword">return</span>; },
+    <span class="keyword">func</span> (<span class="type">scalar</span> <span class="sigil">$n</span>) { <span class="sigil">$n</span>-&gt;<span class="func">drop_index</span>(<span class="string">"users"</span>, <span class="string">"name"</span>); <span class="keyword">return</span>; });
+
+<span class="sigil">$m</span>-&gt;<span class="func">up</span>();          <span class="comment"># Run what has not run yet, in this order</span>
+<span class="sigil">$m</span>-&gt;<span class="func">down</span>();        <span class="comment"># Take back the last one; down(3) takes back three</span></code></pre>
+
+            <p>Each migration runs in a transaction, so one that fails leaves nothing behind on SQLite and PostgreSQL. MySQL cannot undo table changes: keep one change per migration there.</p>
+
+            <h2 id="databases">Database Differences</h2>
+
+            <ul>
+                <li><strong>MySQL</strong> commits by itself at every <code>CREATE</code>, <code>ALTER</code>, <code>DROP</code> and <code>TRUNCATE</code>. Do not change tables inside a transaction you may need to undo.</li>
+                <li><strong>MySQL</strong> counts only rows whose values really changed, so <code>update_all()</code> can return a smaller number than on SQLite.</li>
+                <li>Nesso's tests run on SQLite and MySQL 8.0. The SQL for <strong>PostgreSQL</strong> is checked, but has not yet been run against a server.</li>
+            </ul>
+
+            <h2>Raw SQL</h2>
+
+            <pre><code><span class="comment"># Rows, as hashes</span>
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$stats</span> = <span class="sigil">$n</span>-&gt;<span class="func">query</span>(<span class="string">"SELECT status, COUNT(*) AS n FROM users WHERE id &gt; ? GROUP BY status"</span>, [<span class="number">0</span>]);
 <span class="keyword">foreach</span> <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$row</span> (<span class="sigil">@{$stats}</span>) {
-    <span class="func">say</span>(<span class="sigil">$row</span>-&gt;{<span class="string">"status"</span>} . <span class="string">": "</span> . <span class="sigil">$row</span>-&gt;{<span class="string">"count"</span>});
-}</code></pre>
+    <span class="func">say</span>(<span class="sigil">$row</span>-&gt;{<span class="string">"status"</span>} . <span class="string">": "</span> . <span class="sigil">$row</span>-&gt;{<span class="string">"n"</span>});
+}
 
-            <h2>Database Swapping</h2>
+<span class="comment"># Any other statement: the number of rows it changed</span>
+<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$changed</span> = <span class="sigil">$n</span>-&gt;<span class="func">execute</span>(<span class="string">"UPDATE users SET seen = 0 WHERE status = ?"</span>, [<span class="string">"a"</span>]);</code></pre>
 
-            <p>Change the database handle at runtime:</p>
+            <h2>Debugging and Test Databases</h2>
 
-            <pre><code><span class="comment"># Switch to a different database</span>
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$test_db</span> = <span class="type">DBI</span>::<span class="func">connect</span>(<span class="string">"dbi:SQLite:test.db"</span>, <span class="string">""</span>, <span class="string">""</span>);
-<span class="sigil">$n</span>-&gt;<span class="func">set_db</span>(<span class="sigil">$test_db</span>);
+            <pre><code><span class="sigil">$n</span>-&gt;<span class="func">set_debug</span>(<span class="number">1</span>);    <span class="comment"># Print every statement and its parameters</span>
+<span class="sigil">$n</span>-&gt;<span class="func">set_debug</span>(<span class="number">0</span>);
 
-<span class="comment"># Or clone the Nesso instance with a different database</span>
-<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$test_n</span> = <span class="sigil">$n</span>-&gt;<span class="func">clone</span>(<span class="sigil">$test_db</span>);
-<span class="comment"># $test_n has same models and relationships, different database</span></code></pre>
+<span class="comment"># The same models on another database</span>
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$test_db</span> = <span class="type">DBI</span>::<span class="func">connect</span>(<span class="string">"dbi:SQLite::memory:"</span>, <span class="string">""</span>, <span class="string">""</span>);
+<span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$test_n</span> = <span class="sigil">$n</span>-&gt;<span class="func">clone</span>(<span class="sigil">$test_db</span>);</code></pre>
 
-            <h2>Complete Example</h2>
+            <h2>Method Reference</h2>
 
-            <pre><code><span class="keyword">use</span> <span class="keyword">lib</span> <span class="string">"lib"</span>;
-<span class="keyword">use</span> <span class="type">DBI</span>;
-<span class="keyword">use</span> <span class="type">Nesso</span>;
-<span class="keyword">use</span> <span class="type">Nesso::Record</span>;
-
-<span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
-    <span class="comment"># Connect</span>
-    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$db</span> = <span class="type">DBI</span>::<span class="func">connect</span>(<span class="string">"dbi:SQLite:blog.db"</span>, <span class="string">""</span>, <span class="string">""</span>);
-    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$n</span> = <span class="type">Nesso</span>::<span class="func">new</span>(<span class="sigil">$db</span>);
-
-    <span class="comment"># Create tables</span>
-    <span class="type">DBI</span>::<span class="func">do_sql</span>(<span class="sigil">$db</span>, <span class="string">"CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY, username TEXT, email TEXT
-    )"</span>);
-    <span class="type">DBI</span>::<span class="func">do_sql</span>(<span class="sigil">$db</span>, <span class="string">"CREATE TABLE IF NOT EXISTS posts (
-        id INTEGER PRIMARY KEY, user_id INTEGER, title TEXT, body TEXT
-    )"</span>);
-
-    <span class="comment"># Define models</span>
-    <span class="sigil">$n</span>-&gt;<span class="func">define</span>(<span class="string">"users"</span>, {
-        <span class="string">"table"</span> =&gt; <span class="string">"users"</span>, <span class="string">"columns"</span> =&gt; [<span class="string">"id"</span>, <span class="string">"username"</span>, <span class="string">"email"</span>], <span class="string">"primary"</span> =&gt; <span class="string">"id"</span>
-    });
-    <span class="sigil">$n</span>-&gt;<span class="func">define</span>(<span class="string">"posts"</span>, {
-        <span class="string">"table"</span> =&gt; <span class="string">"posts"</span>, <span class="string">"columns"</span> =&gt; [<span class="string">"id"</span>, <span class="string">"user_id"</span>, <span class="string">"title"</span>, <span class="string">"body"</span>], <span class="string">"primary"</span> =&gt; <span class="string">"id"</span>
-    });
-
-    <span class="comment"># Define relationships</span>
-    <span class="sigil">$n</span>-&gt;<span class="func">has_many</span>(<span class="string">"users"</span>, <span class="string">"posts"</span>, <span class="string">"user_id"</span>);
-    <span class="sigil">$n</span>-&gt;<span class="func">belongs_to</span>(<span class="string">"posts"</span>, <span class="string">"author"</span>, <span class="string">"users"</span>, <span class="string">"user_id"</span>);
-
-    <span class="comment"># Create user and posts</span>
-    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$user</span> = <span class="sigil">$n</span>-&gt;<span class="func">create</span>(<span class="string">"users"</span>, {
-        <span class="string">"username"</span> =&gt; <span class="string">"alice"</span>, <span class="string">"email"</span> =&gt; <span class="string">"alice@example.com"</span>
-    });
-    <span class="sigil">$user</span>-&gt;<span class="func">save</span>();
-
-    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$post</span> = <span class="sigil">$n</span>-&gt;<span class="func">create</span>(<span class="string">"posts"</span>, {
-        <span class="string">"user_id"</span> =&gt; <span class="sigil">$user</span>-&gt;<span class="func">id</span>(),
-        <span class="string">"title"</span>   =&gt; <span class="string">"Hello World"</span>,
-        <span class="string">"body"</span>    =&gt; <span class="string">"My first blog post!"</span>
-    });
-    <span class="sigil">$post</span>-&gt;<span class="func">save</span>();
-
-    <span class="comment"># Query with relationships</span>
-    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$all_users</span> = <span class="sigil">$n</span>-&gt;<span class="func">all</span>(<span class="string">"users"</span>);
-    <span class="keyword">foreach</span> <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$u</span> (<span class="sigil">@{$all_users}</span>) {
-        <span class="func">say</span>(<span class="string">"User: "</span> . <span class="sigil">$u</span>-&gt;{<span class="string">"username"</span>});
-
-        <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$posts</span> = <span class="sigil">$u</span>-&gt;<span class="func">related</span>(<span class="string">"posts"</span>);
-        <span class="keyword">foreach</span> <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$p</span> (<span class="sigil">@{$posts}</span>) {
-            <span class="func">say</span>(<span class="string">"  - "</span> . <span class="sigil">$p</span>-&gt;{<span class="string">"title"</span>});
-        }
-    }
-
-    <span class="type">DBI</span>::<span class="func">disconnect</span>(<span class="sigil">$db</span>);
-    <span class="keyword">return</span> <span class="number">0</span>;
-}</code></pre>
-
-            <h2>Function Reference</h2>
+            <p>Methods of the Nesso object. The full reference is in the library: <code>strada --doc Nesso</code>.</p>
 
             <table>
                 <thead>
                     <tr><th>Category</th><th>Method</th><th>Description</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td rowspan="6">Setup</td><td><code>new($dbh)</code></td><td>Create Nesso instance</td></tr>
+                    <tr><td rowspan="5">Setup</td><td><code>new($dbh)</code></td><td>Create a Nesso object</td></tr>
                     <tr><td><code>define($name, $schema)</code></td><td>Register a model</td></tr>
-                    <tr><td><code>set_db($dbh)</code></td><td>Change database handle</td></tr>
-                    <tr><td><code>get_db()</code></td><td>Current database handle</td></tr>
-                    <tr><td><code>set_debug($on)</code></td><td>Log SQL and parameters</td></tr>
-                    <tr><td><code>clone($dbh)</code></td><td>Clone with different DB</td></tr>
-                    <tr><td rowspan="7">CRUD</td><td><code>create($model, $attrs)</code></td><td>Create record (unsaved)</td></tr>
+                    <tr><td><code>get_db(), set_db($dbh)</code></td><td>The database handle</td></tr>
+                    <tr><td><code>clone($dbh)</code></td><td>Same models, another database</td></tr>
+                    <tr><td><code>set_debug($on)</code></td><td>Print SQL and parameters</td></tr>
+                    <tr><td rowspan="6">Records</td><td><code>create($model, $attrs)</code></td><td>New record, not saved</td></tr>
                     <tr><td><code>save($record)</code></td><td>INSERT or UPDATE</td></tr>
-                    <tr><td><code>find($model, $id)</code></td><td>Find by primary key</td></tr>
-                    <tr><td><code>find_by($model, $conds)</code></td><td>Find first match</td></tr>
-                    <tr><td><code>where($model, $conds)</code></td><td>Find all matches</td></tr>
-                    <tr><td><code>find_or_create($model, $conds)</code></td><td>Find first match or insert one</td></tr>
-                    <tr><td><code>delete($record)</code></td><td>Delete record</td></tr>
-                    <tr><td rowspan="4">Query</td><td><code>all($model)</code></td><td>Get all records</td></tr>
-                    <tr><td><code>count($model, $conds)</code></td><td>Count matches</td></tr>
-                    <tr><td><code>update_all($model, $conds, $attrs)</code></td><td>Update all matches</td></tr>
+                    <tr><td><code>update($record, $attrs)</code></td><td>Set columns and save</td></tr>
+                    <tr><td><code>reload($record)</code></td><td>Read the row again</td></tr>
+                    <tr><td><code>delete($record)</code></td><td>Delete, or mark as deleted</td></tr>
+                    <tr><td><code>restore($record), purge($record)</code></td><td>Undo a soft delete, or remove the row</td></tr>
+                    <tr><td rowspan="5">Finding</td><td><code>find($model, $id)</code></td><td>By primary key</td></tr>
+                    <tr><td><code>find_by($model, $conds)</code></td><td>First match</td></tr>
+                    <tr><td><code>find_or_create($model, $conds)</code></td><td>First match, or insert one</td></tr>
+                    <tr><td><code>where($model, $conds)</code></td><td>All matches</td></tr>
+                    <tr><td><code>all($model)</code></td><td>All records</td></tr>
+                    <tr><td rowspan="4">Totals</td><td><code>count($model, $conds)</code></td><td>Number of matches</td></tr>
+                    <tr><td><code>sum, avg, min, max($model, $col, $conds)</code></td><td>Over one column</td></tr>
+                    <tr><td><code>pluck($model, $col, $conds)</code></td><td>The values of one column</td></tr>
+                    <tr><td><code>group($model, $by, $totals, $conds)</code></td><td>Totals per group</td></tr>
+                    <tr><td rowspan="3">Bulk</td><td><code>update_all($model, $conds, $attrs)</code></td><td>Update all matches</td></tr>
                     <tr><td><code>delete_all($model, $conds)</code></td><td>Delete all matches</td></tr>
-                    <tr><td rowspan="6">Relations</td><td><code>has_many($owner, $name, $fk)</code></td><td>Define 1:N relation</td></tr>
-                    <tr><td><code>belongs_to($owner, $name, $target, $fk)</code></td><td>Define N:1 relation</td></tr>
-                    <tr><td><code>has_one($owner, $name, $target, $fk)</code></td><td>Define 1:1 relation</td></tr>
-                    <tr><td><code>related($record, $name)</code></td><td>Fetch related records</td></tr>
-                    <tr><td><code>preload($records, $name)</code></td><td>Eager-load a relation for a list (one query)</td></tr>
-                    <tr><td><code>with_related($model, $conds, $names)</code></td><td><code>where()</code> plus <code>preload()</code></td></tr>
-                    <tr><td rowspan="2">Other</td><td><code>transaction($callback)</code></td><td>Atomic operations</td></tr>
-                    <tr><td><code>query($sql, $params)</code></td><td>Raw SQL query</td></tr>
+                    <tr><td><code>purge_all($model, $conds)</code></td><td>Remove rows in a soft-delete model</td></tr>
+                    <tr><td rowspan="7">Relations</td><td><code>has_many($owner, $name, $fk, $options)</code></td><td>One to many</td></tr>
+                    <tr><td><code>has_one($owner, $name, $target, $fk, $options)</code></td><td>One to one</td></tr>
+                    <tr><td><code>belongs_to($owner, $name, $target, $fk)</code></td><td>Many to one</td></tr>
+                    <tr><td><code>many_to_many($owner, $name, $target, $table, $fk, $target_fk)</code></td><td>Through a table of links</td></tr>
+                    <tr><td><code>related($record, $name)</code></td><td>Related records</td></tr>
+                    <tr><td><code>preload($records, $name)</code></td><td>Load a relation for a list</td></tr>
+                    <tr><td><code>with_related($model, $conds, $names)</code></td><td><code>where</code> plus <code>preload</code></td></tr>
+                    <tr><td rowspan="6">Tables</td><td><code>create_table($model), create_table_sql($model)</code></td><td>Create, or show the SQL</td></tr>
+                    <tr><td><code>drop_table($table)</code></td><td>Remove a table</td></tr>
+                    <tr><td><code>add_column($model, $col)</code></td><td>Add a declared column</td></tr>
+                    <tr><td><code>drop_column($table, $col)</code></td><td>Remove a column</td></tr>
+                    <tr><td><code>add_index($table, $cols, $unique)</code></td><td>Index one column or a list</td></tr>
+                    <tr><td><code>drop_index($table, $cols)</code></td><td>Remove that index</td></tr>
+                    <tr><td rowspan="4">Other</td><td><code>transaction($callback)</code></td><td>All or nothing</td></tr>
+                    <tr><td><code>query($sql, $params)</code></td><td>Rows of any query</td></tr>
+                    <tr><td><code>execute($sql, $params)</code></td><td>Run any other statement</td></tr>
+                    <tr><td><code>to_hash($record), to_json($what)</code></td><td>Records as data</td></tr>
                 </tbody>
             </table>
 
+            <p>With <code>use Nesso::Record</code>, records have <code>save()</code>, <code>update($attrs)</code>, <code>delete()</code>, <code>restore()</code>, <code>purge()</code>, <code>reload()</code>, <code>valid()</code>, <code>errors()</code>, <code>changed()</code>, <code>related($name)</code>, <code>attach()</code>, <code>detach()</code>, <code>set_related()</code>, <code>to_hash()</code>, <code>to_json()</code>, <code>id()</code>, <code>model()</code> and <code>is_new()</code>.</p>
+
             <div class="tip">
-                <strong>Tip:</strong> Nesso is built on <a href="dbi.html">DBI</a>. For low-level database operations or features not covered by Nesso, you can always use DBI directly with <code>$n->get_db()</code>.
+                <strong>Tip:</strong> Nesso is built on <a href="dbi.html">DBI</a>. The connection is always there as <code>$n-&gt;get_db()</code>.
             </div>
 
         </main>
