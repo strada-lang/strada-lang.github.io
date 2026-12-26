@@ -85,6 +85,45 @@
 
             <p>The source, tests and two complete example applications are at <a href="https://github.com/strada-lang/gelato">github.com/strada-lang/gelato</a>.</p>
 
+            <h2 id="installing">Installing</h2>
+
+            <pre><code>git clone https://github.com/strada-lang/gelato
+cd gelato
+./configure          <span class="comment"># optional: --prefix, --with-strada, ... (--help)</span>
+make
+sudo make install</code></pre>
+
+            <p>This puts the modules and their compiled objects beside Strada's own libraries, so <code>use Gelato;</code> works without <code>-L</code>, and installs the <code>gelato</code> command. After installing Strada again, run <code>make &amp;&amp; sudo make install</code> here again; until then each application compiles its own copy of Gelato.</p>
+
+            <h2 id="the-gelato-command">The gelato Command</h2>
+
+            <pre><code>gelato new shop
+cd shop
+gelato sandbox       <span class="comment"># http://127.0.0.1:8090/, rebuilt when a file changes</span></code></pre>
+
+            <table>
+                <thead><tr><th>Command</th><th></th></tr></thead>
+                <tbody>
+
+                    <tr><td><code>new NAME</code></td><td>a project with pages, a layout, form tokens and a test. <code>--minimal</code>: one page. <code>--accounts</code>: with registering, signing in and a members' area, in SQLite</td></tr>
+
+                    <tr><td><code>add cart/items</code></td><td>a class for <code>/cart/items/</code>, the one on the way to it, and the <code>use</code> lines that load them</td></tr>
+
+                    <tr><td><code>sandbox</code></td><td>builds and serves, with Cannoli when there is one, else <code>HTTP::Server</code>; builds and starts again when a source changes. A change that does not compile leaves the old one running. <code>--port</code>, <code>--host</code>, <code>--server</code>, <code>--debug</code>, <code>--no-watch</code></td></tr>
+
+                    <tr><td><code>routes</code></td><td>every path and what answers it</td></tr>
+
+                    <tr><td><code>request /path</code></td><td>runs one request in memory and prints the answer</td></tr>
+
+                    <tr><td><code>build</code>, <code>test</code>, <code>clean</code></td><td>the project's make targets; tests are <code>t/*.strada</code></td></tr>
+
+                    <tr><td><code>doctor</code></td><td>which Strada, Cannoli and objects are used, and whether they fit together</td></tr>
+
+                </tbody>
+            </table>
+
+            <p>The sandbox listens on every address; <code>--host 127.0.0.1</code> keeps it on this machine.</p>
+
             <h2 id="quick-start">Quick Start</h2>
 
             <p>An application is a class with <code>use Gelato::Dispatch;</code>. Each page is a function with an attribute after its parameter list:</p>
@@ -118,7 +157,7 @@
 
             <p>Serve it from Cannoli as a handler library:</p>
 
-            <pre><code><span class="comment"># strada --shared -L /path/to/gelato/lib -L lib app.strada -o app.so</span>
+            <pre><code><span class="comment"># strada --shared -L lib app.strada -o app.so</span>
 <span class="comment"># cannoli --library ./app.so --dev -p 8080</span>
 <span class="keyword">use</span> Gelato;
 <span class="keyword">use</span> <span class="type">Gelato::Server::Cannoli</span>;
@@ -148,7 +187,7 @@
 <span class="func">say</span>(<span class="sigil">$r</span>-&gt;{<span class="string">&quot;status&quot;</span>} . <span class="string">&quot; &quot;</span> . <span class="sigil">$r</span>-&gt;{<span class="string">&quot;output&quot;</span>});</code></pre>
 
             <div class="tip">
-                &lt;strong&gt;Needs:&lt;/strong&gt; a Strada with function attributes and the &lt;code&gt;import&lt;/code&gt; hook (2026-12-24 or later). No trailing comma is allowed before the &lt;code&gt;)&lt;/code&gt; of a call.
+                <strong>Needs:</strong> a Strada with function attributes and the <code>import</code> hook (2026-12-24 or later). No trailing comma is allowed before the <code>)</code> of a call.
             </div>
 
             <h2 id="how-a-path-finds-its-function">How a Path Finds Its Function</h2>
@@ -378,13 +417,13 @@
 
             <h2 id="building-an-application">Building an Application</h2>
 
-            <p>One <code>strada</code> command builds a small application (see Quick Start). A larger one sets a few variables in its Makefile and includes <code>gelato.mk</code>:</p>
+            <p>One <code>strada</code> command builds a small application (see Quick Start). A larger one sets a few variables in its Makefile and includes <code>gelato.mk</code>; <code>gelato new</code> writes one:</p>
 
-            <pre><code>GELATO = /path/to/gelato
-APP    = shop
+            <pre><code>APP    = shop
+GELATO ?= $(shell gelato home)     <span class="comment"># or the path of a checkout</span>
 include $(GELATO)/gelato.mk</code></pre>
 
-            <p>With modules in <code>lib/</code> and the entry files <code>app_cannoli.strada</code> and <code>app_http.strada</code> (either or both), that gives <code>make</code> (<code>build/shop.so</code> for Cannoli, <code>build/shop_http</code> with its own server), <code>make run</code> and <code>make clean</code>. Every module is compiled on its own, so a change to one page recompiles that page and links again, in about half a second.</p>
+            <p>With modules in <code>lib/</code> and the entry files <code>app_cannoli.strada</code> and <code>app_http.strada</code> (either or both), that gives <code>make</code> (<code>build/shop.so</code> for Cannoli, <code>build/shop_http</code> with its own server), <code>make run</code>, <code>make test</code>, <code>make routes</code> and <code>make clean</code>. Every module is compiled on its own, so a change to one page recompiles that page and links again, in about half a second.</p>
 
             <p><code>examples/tracker</code> in the repository is a whole application built this way: an issue tracker in ten modules, with accounts and sessions in SQLite, an admin area behind a <code>before_action</code> guard, a JSON API and a streamed CSV export.</p>
 
@@ -412,7 +451,7 @@ include $(GELATO)/gelato.mk</code></pre>
             <p>The dispatch rules, the lifecycle and the <code>r()</code> methods are Drogo's, and Drogo's own tests were ported with it. Not ported: multipart uploads, the Nginx and PSGI server modules and <code>bin/drogo</code>. <code>error_stack</code> is always empty (the exception itself is in <code>get_error</code>).</p>
 
             <div class="tip">
-                &lt;strong&gt;One request at a time per process.&lt;/strong&gt; The request state is process-global, as in Drogo. That fits Cannoli's preforked workers and &lt;code&gt;HTTP::Server&lt;/code&gt;; do not use Cannoli's &lt;code&gt;--loop-workers&lt;/code&gt; with slow streams.
+                <strong>One request at a time per process.</strong> The request state is process-global, as in Drogo. That fits Cannoli's preforked workers and <code>HTTP::Server</code>; do not use Cannoli's <code>--loop-workers</code> with slow streams.
             </div>
 
         </main>
