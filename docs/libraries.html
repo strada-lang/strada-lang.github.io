@@ -43,6 +43,7 @@
                 <li><a href="async.html">Async/Await</a></li>
                 <li><a href="c-interop.html">C Interoperability</a></li>
                 <li><a href="libraries.html" class="active">Libraries Guide</a></li>
+                <li><a href="../packages.html">Packages</a></li>
                 <li><a href="perl-integration.html">Perl Integration</a></li>
             </ul>
             <h3>Reference</h3>
@@ -93,6 +94,10 @@
 
             <div class="info-box">
                 <strong>Sibling auto-detect is on by default:</strong> a plain <code>use Foo;</code> links a fresh sibling <code>Foo.o</code>/<code>Foo.so</code> (newer than both the source and the compiler) instead of re-parsing <code>Foo.strada</code>, falling back to the source if the artifact is stale. The compiler reads the artifact's interface from its embedded <code>.strada_meta</code> section in-process, so no artifact code runs at compile time; the artifact is still linked into your program, so only keep artifacts you trust next to the source. Pass <code>--no-use-artifacts</code> (or set <code>STRADA_USE_ARTIFACTS=0</code>) to always recompile from source. The explicit <code>import_lib</code>/<code>import_object</code>/<code>import_archive</code> forms always link the artifact you name and are unaffected by the flag.
+            </div>
+
+            <div class="info-box">
+                <strong>Sharing a library:</strong> put its modules in <code>lib/</code> of a GitHub repository and list it with <code>pacco</code>, the package manager. See <a href="../packages.html">Packages</a>.
             </div>
 
             <h2>Creating a Library</h2>

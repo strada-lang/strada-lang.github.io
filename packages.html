@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Packages - Strada</title>
+    <meta name="description" content="Search the packages for Strada and install them with pacco, its package manager.">
+    <link rel="stylesheet" href="docs/style.css">
+    <style>
+        #q { width: 100%; padding: .75rem 1rem; font: inherit; color: inherit; background: transparent; border: 1px solid #8886; border-radius: 8px; margin: .5rem 0; }
+        #q:focus { outline: 2px solid #ff6b5b; outline-offset: 1px; }
+        #count { opacity: .7; margin: .25rem 0 1rem; }
+        .pkg { border: 1px solid #8884; border-radius: 8px; padding: 1rem 1.25rem; margin: 0 0 1rem; overflow-wrap: anywhere; }
+        .pkg h3 { margin: 0 0 .35rem; }
+        .pkg h3 small { font-weight: normal; opacity: .7; margin-left: .5rem; }
+        .pkg p { margin: .35rem 0; }
+        .pkg .facts { font-size: .9em; opacity: .8; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="logo">Strada<span>Lang</span></a>
+        <ul>
+            <li><a href="docs/quickstart.html">QuickStart</a></li>
+            <li><a href="docs/index.html">Docs</a></li>
+            <li><a href="packages.html">Packages</a></li>
+            <li><a href="https://github.com/strada-lang/strada-lang">GitHub</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <h3>Getting Started</h3>
+            <ul>
+                <li><a href="docs/quickstart.html">QuickStart</a></li>
+                <li><a href="docs/index.html">Documentation</a></li>
+                <li><a href="docs/repl.html">REPL & Scripting</a></li>
+                <li><a href="docs/interpreter.html">Interpreter</a></li>
+                <li><a href="docs/ai.html">AI Coding Tools</a></li>
+            </ul>
+            <h3>Language Guide</h3>
+            <ul>
+                <li><a href="docs/basics.html">Language Basics</a></li>
+                <li><a href="docs/types.html">Types & Variables</a></li>
+                <li><a href="docs/functions.html">Functions</a></li>
+                <li><a href="docs/control-flow.html">Control Flow</a></li>
+                <li><a href="docs/oop.html">Object-Oriented Programming</a></li>
+                <li><a href="docs/regex.html">Regular Expressions</a></li>
+            </ul>
+            <h3>Advanced</h3>
+            <ul>
+                <li><a href="docs/memory.html">Memory Management</a></li>
+                <li><a href="docs/debugging.html">Debugging</a></li>
+                <li><a href="docs/async.html">Async/Await</a></li>
+                <li><a href="docs/c-interop.html">C Interoperability</a></li>
+                <li><a href="docs/libraries.html">Libraries Guide</a></li>
+                <li><a href="packages.html" class="active">Packages</a></li>
+                <li><a href="docs/perl-integration.html">Perl Integration</a></li>
+            </ul>
+            <h3>Reference</h3>
+            <ul>
+                <li><a href="docs/reference.html">Reference</a></li>
+                <li><a href="docs/builtin-functions.html">Built-in Functions</a></li>
+                <li><a href="docs/benchmarks.html">Benchmarks</a></li>
+                <li><a href="docs/cannoli/index.html">Cannoli Web Framework</a></li>
+                <li><a href="docs/gelato.html">Gelato Web Framework</a></li>
+                <li><a href="docs/forma.html">Forma Template Engine</a></li>
+                <li><a href="docs/dbi.html">DBI Database Interface</a></li>
+                <li><a href="docs/nesso.html">Nesso ORM</a></li>
+                <li><a href="docs/stradadoc.html">Documentation Tools</a></li>
+            </ul>
+        </aside>
+
+        <main class="content">
+            <h1>Packages</h1>
+
+            <p>Modules other people have written for Strada. <code>pacco</code>, the package manager, installs them from their authors' GitHub repositories.</p>
+
+            <label for="q">Search by name, description, module or keyword</label>
+            <input id="q" type="search" autocomplete="off" spellcheck="false">
+            <p id="count" role="status">Loading the list&hellip;</p>
+            <div id="list"></div>
+            <noscript><p>The list needs JavaScript. The same packages are in the <a href="https://github.com/strada-lang/pacco-registry/tree/main/packages">registry on GitHub</a>, and <code>pacco search</code> finds them too.</p></noscript>
+
+            <div class="info-box warning">
+                <strong>Listed does not mean safe.</strong> Somebody looked at each package when it was first added, and its modules compile and its tests pass. Nobody has audited the code. Read what you depend on.
+            </div>
+
+            <h2 id="use">Using a Package</h2>
+
+            <pre><code>pacco search json          <span class="comment"># the same search, in the terminal</span>
+pacco add NAME             <span class="comment"># into pacco.toml, and install it</span></code></pre>
+
+            <p>The modules go into the directory <code>pacco_modules</code> of your project:</p>
+
+            <pre><code><span class="keyword">use</span> lib <span class="string">"pacco_modules"</span>;
+<span class="keyword">use</span> <span class="type">Some::Module</span>;</code></pre>
+
+            <p>Keep <code>pacco.toml</code> and <code>pacco.lock</code> with your sources. The lock file names the exact commit and a checksum of every package, so <code>pacco install</code> gives everyone the same files, or stops. Installing only copies files; no code of a package runs.</p>
+
+            <table>
+                <thead>
+                    <tr><th>Command</th><th>Description</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>pacco install</code></td><td>Install what <code>pacco.lock</code> says</td></tr>
+                    <tr><td><code>pacco update</code></td><td>Newer versions that <code>pacco.toml</code> allows. <code>"1.2"</code> allows 1.2 and later, below 2.0</td></tr>
+                    <tr><td><code>pacco list</code>, <code>pacco info NAME</code></td><td>What is installed; what the registry knows</td></tr>
+                    <tr><td><code>pacco verify</code></td><td>Are the installed files unchanged?</td></tr>
+                    <tr><td><code>pacco remove NAME</code></td><td>Take a package out again</td></tr>
+                    <tr><td><code>pacco add github.com/OWNER/REPO</code></td><td>Straight from a repository that is not listed. Nobody has looked at it</td></tr>
+                </tbody>
+            </table>
+
+            <h2 id="publish">Listing Your Package</h2>
+
+            <p>A package is a public GitHub repository with its modules in <code>lib/</code>, tests in <code>t/</code>, a README and a license.</p>
+
+            <pre><code>pacco init                 <span class="comment"># writes a pacco.toml to fill in</span>
+pacco check                <span class="comment"># compiles the modules, runs the tests</span>
+pacco publish              <span class="comment"># tags the version and prepares the pull request</span></code></pre>
+
+            <p><code>pacco publish</code> opens a page on GitHub that proposes your package to the <a href="https://github.com/strada-lang/pacco-registry">registry</a>. A person looks at every new package. Later versions from its owners are accepted by themselves once the checks pass. The rules are in the <a href="https://github.com/strada-lang/pacco-registry#rules">registry's README</a>.</p>
+        </main>
+    </div>
+
+    <script>
+    // The list comes from other people: it goes into the page as text only.
+    (function () {
+        var INDEX = "https://raw.githubusercontent.com/strada-lang/pacco-registry/index/index.json";
+        var q = document.getElementById("q"), list = document.getElementById("list"), count = document.getElementById("count");
+        var all = [];
+        function el(tag, text, cls) {
+            var e = document.createElement(tag);
+            if (text !== undefined) e.textContent = text;
+            if (cls) e.className = cls;
+            return e;
+        }
+        function card(p) {
+            var d = el("div", undefined, "pkg"), h = el("h3"), link = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(p.repo);
+            var name = el(link ? "a" : "span", p.name);
+            if (link) { name.href = p.repo; name.rel = "nofollow noopener"; }
+            h.appendChild(name);
+            h.appendChild(el("small", p.version));
+            d.appendChild(h);
+            d.appendChild(el("p", p.description));
+            var c = el("p");
+            c.appendChild(el("code", "pacco add " + p.name));
+            d.appendChild(c);
+            var needs = Object.keys(p.dependencies || {});
+            d.appendChild(el("p", "Modules: " + p.modules.join(", ") + " \u00b7 " + p.license +
+                (p.c_code ? " \u00b7 contains C code" : "") + (needs.length ? " \u00b7 needs " + needs.join(", ") : ""), "facts"));
+            return d;
+        }
+        function show() {
+            var words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+            var hits = all.filter(function (p) {
+                var hay = [p.name, p.description].concat(p.keywords, p.modules).join(" ").toLowerCase();
+                return words.every(function (w) { return hay.indexOf(w) >= 0; });
+            });
+            list.textContent = "";
+            hits.forEach(function (p) { list.appendChild(card(p)); });
+            count.textContent = !all.length ? "No packages are listed yet. Yours could be the first: see below."
+                : hits.length === all.length ? all.length + (all.length === 1 ? " package" : " packages")
+                : hits.length + " of " + all.length + " packages";
+        }
+        q.value = new URLSearchParams(location.search).get("q") || "";
+        q.addEventListener("input", function () {
+            show();
+            history.replaceState(null, "", q.value ? "?q=" + encodeURIComponent(q.value) : location.pathname);
+        });
+        fetch(INDEX).then(function (r) {
+            if (!r.ok) throw new Error(r.status);
+            return r.json();
+        }).then(function (d) { all = d.packages; show(); }).catch(function () {
+            count.textContent = "The list could not be loaded. Try again, or use pacco search.";
+        });
+    })();
+    </script>
+</body>
+</html>
