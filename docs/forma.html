@@ -64,777 +64,360 @@
                 <a href="../index.html">Home</a> / <a href="index.html">Docs</a> / Forma Template Engine
             </div>
 
-            <h1>Forma<span> Template Engine</span></h1>
-            <p class="subtitle">A lightweight, Handlebars-inspired template engine for building dynamic HTML pages.</p>
+            <h1>Forma <span>Template Engine</span></h1>
+            <p class="subtitle">Text and HTML templates with <code>{{tags}}</code>, in the style of Handlebars.</p>
 
             <h2>Overview</h2>
 
-            <p>Forma is the template rendering library in Strada's standard library (<code>lib/Forma.strada</code>). It supports variable substitution, loops, conditionals, nested object access, and layout composition. It can be used from any Strada program, including <a href="cannoli/index.html">Cannoli</a> handlers.</p>
+            <p>Forma is part of Strada's standard library (<code>lib/Forma.strada</code>). Any program can use it, including web applications written with Cannoli or Gelato. It offers:</p>
 
-            <h3>Key Features</h3>
-            <ul>
-                <li>Variable substitution with <code>{{variable}}</code> syntax</li>
-                <li>Nested object access: <code>{{user.address.city}}</code></li>
-                <li>Loops with <code>{{#each}}</code> and <code>{{#range}}</code></li>
-                <li>Conditionals with <code>{{#if}}</code>, <code>{{#unless}}</code>, and comparison helpers</li>
-                <li>String helpers: <code>upper</code>, <code>lower</code>, <code>capitalize</code>, <code>truncate</code></li>
-                <li>Array helpers: <code>length</code>, <code>first</code>, <code>last</code>, <code>join</code></li>
-                <li>Number formatting: <code>commas</code>, <code>format_number</code>, <code>plural</code></li>
-                <li>Pipe syntax with filters: <code>{{var | default "value"}}</code></li>
-                <li>JSON output: <code>{{json object}}</code></li>
-                <li>Comments: <code>{{!-- comment --}}</code></li>
-                <li>Context switching with <code>{{#with}}</code></li>
-                <li>Compiled-template caching for performance (parse once, render many)</li>
-                <li>Layout/partial support</li>
-                <li>HTML escaping for XSS protection</li>
-            </ul>
+            <div class="card-grid">
+                <div class="card">
+                    <h4>Templates</h4>
+                    <p>Conditions, loops, partials and layouts.</p>
+                </div>
+                <div class="card">
+                    <h4>Safe HTML</h4>
+                    <p>Escapes every value for the place it stands in: text, attributes, links, scripts and styles.</p>
+                </div>
+                <div class="card">
+                    <h4>Helpers</h4>
+                    <p>More than 40 built in for text, lists, numbers and dates, and you can add your own.</p>
+                </div>
+                <div class="card">
+                    <h4>Clear Errors</h4>
+                    <p>A mistake in a template stops with the template's name, the line and the reason.</p>
+                </div>
+            </div>
 
-            <h2>Getting Started</h2>
+            <h2>Quick Start</h2>
 
-            <pre><code><span class="keyword">use</span> <span class="type">lib</span> <span class="string">"lib"</span>;
-<span class="keyword">use</span> Forma;
+            <p>A template, <code>templates/users.html</code>:</p>
 
-<span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
-    <span class="comment"># Initialize with template directory</span>
-    Forma::init(<span class="string">"./templates"</span>);
-
-    <span class="comment"># Create template data</span>
-    <span class="keyword">my</span> <span class="type">hash</span> <span class="sigil">%vars</span> = ();
-    <span class="sigil">$vars</span>{<span class="string">"title"</span>} = <span class="string">"Welcome"</span>;
-    <span class="sigil">$vars</span>{<span class="string">"username"</span>} = <span class="string">"Alice"</span>;
-
-    <span class="comment"># Render a template file</span>
-    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$html</span> = Forma::render(<span class="string">"page.html"</span>, \<span class="sigil">%vars</span>);
-    <span class="func">say</span>(<span class="sigil">$html</span>);
-    <span class="keyword">return</span> <span class="number">0</span>;
-}</code></pre>
-
-            <h2>Template Syntax</h2>
-
-            <h3>Variables</h3>
-
-            <p>Use double curly braces to output variables:</p>
-
-            <pre><code><span class="comment">&lt;!-- Template --&gt;</span>
-&lt;h1&gt;Hello, {{username}}!&lt;/h1&gt;
-&lt;p&gt;You have {{message_count}} unread messages.&lt;/p&gt;</code></pre>
-
-            <h3>Nested Object Access</h3>
-
-            <p>Access nested properties using dot notation:</p>
-
-            <pre><code><span class="comment">&lt;!-- Template --&gt;</span>
-&lt;div class="profile"&gt;
-    &lt;h2&gt;{{user.name}}&lt;/h2&gt;
-    &lt;p&gt;{{user.address.city}}, {{user.address.country}}&lt;/p&gt;
-    &lt;p&gt;Email: {{user.contact.email}}&lt;/p&gt;
-&lt;/div&gt;</code></pre>
-
-            <pre><code><span class="comment"># Strada code</span>
-<span class="keyword">my</span> <span class="type">hash</span> <span class="sigil">%vars</span> = ();
-<span class="sigil">$vars</span>{<span class="string">"user"</span>} = {
-    <span class="string">"name"</span> => <span class="string">"Alice"</span>,
-    <span class="string">"address"</span> => {
-        <span class="string">"city"</span> => <span class="string">"Portland"</span>,
-        <span class="string">"country"</span> => <span class="string">"USA"</span>
-    },
-    <span class="string">"contact"</span> => {
-        <span class="string">"email"</span> => <span class="string">"alice@example.com"</span>
-    }
-};</code></pre>
-
-            <h3>Loops with {{#each}}</h3>
-
-            <p>Loop over arrays with the <code>{{#each}}</code> block. Hash fields are accessible directly:</p>
-
-            <pre><code><span class="comment">&lt;!-- Template --&gt;</span>
-&lt;ul&gt;
+            <pre><code>&lt;h1&gt;{{title}}&lt;/h1&gt;
 {{#each users}}
-    &lt;li&gt;{{name}} - {{email}}&lt;/li&gt;
-{{/each}}
-&lt;/ul&gt;</code></pre>
-
-            <p>Use a named variable for clearer templates:</p>
-
-            <pre><code><span class="comment">&lt;!-- Template --&gt;</span>
-&lt;ul&gt;
-{{#each user in users}}
-    &lt;li&gt;{{user.name}} - {{user.email}}&lt;/li&gt;
-{{/each}}
-&lt;/ul&gt;</code></pre>
-
-            <h4>Loop Metadata</h4>
-
-            <p>Access loop metadata with special <code>@</code> variables:</p>
-
-            <pre><code><span class="comment">&lt;!-- Template --&gt;</span>
-&lt;table&gt;
-{{#each item in items}}
-    &lt;tr class="{{#if @first}}first-row{{/if}} {{#if @last}}last-row{{/if}}"&gt;
-        &lt;td&gt;{{@index}}&lt;/td&gt;
-        &lt;td&gt;{{item.name}}&lt;/td&gt;
-    &lt;/tr&gt;
-{{/each}}
-&lt;/table&gt;</code></pre>
-
-            <table>
-                <tr><th>Variable</th><th>Description</th></tr>
-                <tr><td><code>{{@index}}</code></td><td>Current iteration index (0-based)</td></tr>
-                <tr><td><code>{{@first}}</code></td><td>True (1) on first iteration</td></tr>
-                <tr><td><code>{{@last}}</code></td><td>True (1) on last iteration</td></tr>
-            </table>
-
-            <h3>Conditionals with {{#if}}</h3>
-
-            <p>Show or hide content based on a condition:</p>
-
-            <pre><code><span class="comment">&lt;!-- Template --&gt;</span>
-{{#if logged_in}}
-    &lt;p&gt;Welcome back, {{username}}!&lt;/p&gt;
-    &lt;a href="/logout"&gt;Logout&lt;/a&gt;
+  &lt;p&gt;{{@number}}. {{name}}&lt;/p&gt;
 {{else}}
-    &lt;p&gt;Please log in to continue.&lt;/p&gt;
-    &lt;a href="/login"&gt;Login&lt;/a&gt;
-{{/if}}</code></pre>
+  &lt;p&gt;Nobody.&lt;/p&gt;
+{{/each}}</code></pre>
 
-            <h4>Truthiness</h4>
-            <p>Values are considered "truthy" if they are:</p>
-            <ul>
-                <li>Non-empty strings (except "0")</li>
-                <li>Non-zero numbers</li>
-                <li>Non-empty arrays</li>
-                <li>Any hash reference</li>
-            </ul>
+            <p>And the program that renders it:</p>
 
-            <h3>Inverse Conditionals with {{#unless}}</h3>
-
-            <p>Show content when a condition is false:</p>
-
-            <pre><code><span class="comment">&lt;!-- Template --&gt;</span>
-{{#unless has_items}}
-    &lt;p&gt;Your cart is empty.&lt;/p&gt;
-{{/unless}}
-
-{{#unless logged_in}}
-    &lt;a href="/login"&gt;Login&lt;/a&gt;
-{{/unless}}</code></pre>
-
-            <h3>Context Switching with {{#with}}</h3>
-
-            <p>Change the current scope to a nested object:</p>
-
-            <pre><code><span class="comment">&lt;!-- Template --&gt;</span>
-{{#with user}}
-    &lt;div class="user-card"&gt;
-        &lt;h3&gt;{{name}}&lt;/h3&gt;
-        &lt;p&gt;{{email}}&lt;/p&gt;
-        {{#with address}}
-            &lt;p&gt;{{city}}, {{country}}&lt;/p&gt;
-        {{/with}}
-    &lt;/div&gt;
-{{/with}}</code></pre>
-
-            <h3>Variable Assignment with {{#set}}</h3>
-
-            <p>Create or assign variables within templates:</p>
-
-            <pre><code><span class="comment">&lt;!-- Template --&gt;</span>
-{{#set page_title = "Dashboard"}}
-{{#set full_name = user.first_name}}
-
-&lt;title&gt;{{page_title}}&lt;/title&gt;
-&lt;h1&gt;Welcome, {{full_name}}!&lt;/h1&gt;</code></pre>
-
-            <h3>Range Loops with {{#range}}</h3>
-
-            <p>Iterate over a numeric range:</p>
-
-            <pre><code><span class="comment">&lt;!-- Generate page numbers --&gt;</span>
-{{#range 1 5}}
-    &lt;a href="/page/{{.}}"&gt;Page {{.}}&lt;/a&gt;
-{{/range}}
-
-<span class="comment">&lt;!-- Output: Page 1, Page 2, Page 3, Page 4, Page 5 --&gt;</span></code></pre>
-
-            <p>Range loops support the same metadata variables as <code>{{#each}}</code>:</p>
-            <pre><code>{{#range 1 3}}
-    &lt;span{{#if @first}} class="first"{{/if}}&gt;{{.}}&lt;/span&gt;
-{{/range}}</code></pre>
-
-            <h3>Comparison Helpers</h3>
-
-            <p>Use comparison helpers for more complex conditionals:</p>
-
-            <pre><code><span class="comment">&lt;!-- Equal --&gt;</span>
-{{#if_eq status "active"}}
-    &lt;span class="badge-green"&gt;Active&lt;/span&gt;
-{{else}}
-    &lt;span class="badge-gray"&gt;Inactive&lt;/span&gt;
-{{/if_eq}}
-
-<span class="comment">&lt;!-- Not equal --&gt;</span>
-{{#if_ne role "admin"}}
-    &lt;p&gt;Regular user&lt;/p&gt;
-{{/if_ne}}
-
-<span class="comment">&lt;!-- Numeric comparisons --&gt;</span>
-{{#if_gt score 80}}&lt;span&gt;Excellent!&lt;/span&gt;{{/if_gt}}
-{{#if_lt items_count 5}}&lt;span&gt;Low stock&lt;/span&gt;{{/if_lt}}
-{{#if_ge age 18}}&lt;span&gt;Adult&lt;/span&gt;{{/if_ge}}
-{{#if_le price 100}}&lt;span&gt;Budget-friendly&lt;/span&gt;{{/if_le}}</code></pre>
-
-            <table>
-                <tr><th>Helper</th><th>Comparison</th></tr>
-                <tr><td><code>{{#if_eq var "value"}}</code></td><td>Equal (string comparison)</td></tr>
-                <tr><td><code>{{#if_ne var "value"}}</code></td><td>Not equal</td></tr>
-                <tr><td><code>{{#if_gt var value}}</code></td><td>Greater than (numeric)</td></tr>
-                <tr><td><code>{{#if_lt var value}}</code></td><td>Less than (numeric)</td></tr>
-                <tr><td><code>{{#if_ge var value}}</code></td><td>Greater than or equal</td></tr>
-                <tr><td><code>{{#if_le var value}}</code></td><td>Less than or equal</td></tr>
-            </table>
-
-            <h3>String Helpers</h3>
-
-            <p>Transform strings with built-in helpers:</p>
-
-            <pre><code><span class="comment">&lt;!-- Convert to uppercase --&gt;</span>
-{{upper name}}          <span class="comment">&lt;!-- "alice" -&gt; "ALICE" --&gt;</span>
-
-<span class="comment">&lt;!-- Convert to lowercase --&gt;</span>
-{{lower title}}         <span class="comment">&lt;!-- "HELLO" -&gt; "hello" --&gt;</span>
-
-<span class="comment">&lt;!-- Capitalize first letter --&gt;</span>
-{{capitalize name}}     <span class="comment">&lt;!-- "alice" -&gt; "Alice" --&gt;</span>
-
-<span class="comment">&lt;!-- Truncate with ellipsis --&gt;</span>
-{{truncate description 50}}   <span class="comment">&lt;!-- Long text... --&gt;</span></code></pre>
-
-            <h3>Array Helpers</h3>
-
-            <p>Work with arrays in templates:</p>
-
-            <pre><code><span class="comment">&lt;!-- Get array/string length --&gt;</span>
-You have {{length items}} items
-
-<span class="comment">&lt;!-- Get first/last element --&gt;</span>
-First: {{first items}}
-Last: {{last items}}
-
-<span class="comment">&lt;!-- Join array elements --&gt;</span>
-Tags: {{join tags ", "}}   <span class="comment">&lt;!-- "apple, banana, cherry" --&gt;</span></code></pre>
-
-            <h3>Number Formatting</h3>
-
-            <p>Format numbers for display:</p>
-
-            <pre><code><span class="comment">&lt;!-- Add thousands separators --&gt;</span>
-Price: ${{commas price}}    <span class="comment">&lt;!-- 1234567 -&gt; "1,234,567" --&gt;</span>
-
-<span class="comment">&lt;!-- Format with decimal places --&gt;</span>
-{{format_number pi 2}}      <span class="comment">&lt;!-- 3.14159 -&gt; "3.14" --&gt;</span>
-
-<span class="comment">&lt;!-- Pluralize based on count --&gt;</span>
-{{plural count "item" "items"}}   <span class="comment">&lt;!-- "1 item" or "5 items" --&gt;</span></code></pre>
-
-            <h3>Pipe Syntax with Filters</h3>
-
-            <p>Use pipe syntax to apply filters to values:</p>
-
-            <pre><code><span class="comment">&lt;!-- Default value for missing variables --&gt;</span>
-{{username | default "Guest"}}
-
-<span class="comment">&lt;!-- Transform with filters --&gt;</span>
-{{name | upper}}
-{{email | lower}}
-{{title | capitalize}}
-{{user_content | escape}}</code></pre>
-
-            <table>
-                <tr><th>Filter</th><th>Description</th></tr>
-                <tr><td><code>default "value"</code></td><td>Use value if variable is empty/missing</td></tr>
-                <tr><td><code>upper</code></td><td>Convert to uppercase</td></tr>
-                <tr><td><code>lower</code></td><td>Convert to lowercase</td></tr>
-                <tr><td><code>capitalize</code></td><td>Capitalize first letter</td></tr>
-                <tr><td><code>escape</code></td><td>HTML-escape the value</td></tr>
-            </table>
-
-            <h3>JSON Output</h3>
-
-            <p>Output a variable as JSON (useful for JavaScript integration):</p>
-
-            <pre><code>&lt;script&gt;
-    const userData = {{json user}};
-    const items = {{json items}};
-&lt;/script&gt;</code></pre>
-
-            <h3>Comments</h3>
-
-            <p>Add comments that won't appear in the output:</p>
-
-            <pre><code>{{!-- This comment will not be rendered --}}
-&lt;div&gt;
-    {{!-- TODO: Add user avatar here --}}
-    &lt;h2&gt;{{username}}&lt;/h2&gt;
-&lt;/div&gt;</code></pre>
-
-            <h3>Debugging with {{dump}}</h3>
-
-            <p>Output a variable's contents for debugging. The output is HTML-escaped and wrapped in its own <code>&lt;pre class="forma-dump"&gt;</code> element:</p>
-
-            <pre><code><span class="comment">&lt;!-- Template --&gt;</span>
-{{dump user}}</code></pre>
-
-            <h2>API Reference</h2>
-
-            <h3>Forma::init($dir)</h3>
-            <p>Initialize the template system with a directory path.</p>
-            <pre><code>Forma::init(<span class="string">"./templates"</span>);</code></pre>
-
-            <h3>Forma::render($name, $vars)</h3>
-            <p>Render a template file with variables. This is the cached fast path: the
-            template is compiled into a reusable form on first use and that compiled form
-            is reused on every subsequent render with the same name (see
-            <a href="#compiled-cache">Compiled-template caching</a>).</p>
-            <pre><code><span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$html</span> = Forma::render(<span class="string">"page.html"</span>, \<span class="sigil">%vars</span>);</code></pre>
-
-            <h3>Forma::render_string($template, $vars)</h3>
-            <p>Render a template string directly. Unlike <code>render()</code>, this has no
-            name to key a cache on, so it compiles fresh on every call &mdash; prefer
-            <code>render($name)</code> on hot paths.</p>
-            <pre><code><span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$html</span> = Forma::render_string(<span class="string">"Hello, {{name}}!"</span>, \<span class="sigil">%vars</span>);</code></pre>
-
-            <h3>Forma::render_safe($name, $vars)</h3>
-            <p>Render with automatic HTML escaping for all variables. Use <code>{{{var}}}</code> for unescaped output.</p>
-            <pre><code><span class="comment"># User input is automatically escaped</span>
-<span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$html</span> = Forma::render_safe(<span class="string">"comment.html"</span>, \<span class="sigil">%vars</span>);</code></pre>
-
-            <h3>Forma::render_string_safe($template, $vars)</h3>
-            <p>The template-string counterpart of <code>render_safe()</code>: escapes <code>{{var}}</code>, leaves <code>{{{var}}}</code> raw.</p>
-            <pre><code><span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$html</span> = Forma::render_string_safe(<span class="string">"&lt;p&gt;{{comment}}&lt;/p&gt;"</span>, \<span class="sigil">%vars</span>);</code></pre>
-
-            <h3>Forma::render_with_layout($template, $layout, $vars)</h3>
-            <p>Render a template within a layout. The layout should contain <code>{{content}}</code>.</p>
-            <pre><code><span class="comment"># layout.html contains: &lt;html&gt;&lt;body&gt;{{content}}&lt;/body&gt;&lt;/html&gt;</span>
-<span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$html</span> = Forma::render_with_layout(<span class="string">"page.html"</span>, <span class="string">"layout.html"</span>, \<span class="sigil">%vars</span>);</code></pre>
-
-            <h3>Forma::include($name, $vars)</h3>
-            <p>Include and render a partial template.</p>
-            <pre><code><span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$sidebar</span> = Forma::include(<span class="string">"sidebar.html"</span>, \<span class="sigil">%vars</span>);</code></pre>
-
-            <h3>Forma::set_cache($enabled)</h3>
-            <p>Enable or disable caching (on by default). When enabled, <code>render($name)</code>
-            compiles each template once and reuses the compiled form on every later render
-            (see <a href="#compiled-cache">Compiled-template caching</a>). Disable it in
-            development so edits to template files are picked up without a restart &mdash;
-            each render then re-reads and re-compiles.</p>
-            <pre><code>Forma::set_cache(<span class="number">0</span>);  <span class="comment"># Disable for development (re-read + re-compile every render)</span>
-Forma::set_cache(<span class="number">1</span>);  <span class="comment"># Enable for production (default)</span></code></pre>
-
-            <h3>Forma::clear_cache()</h3>
-            <p>Clear both the raw-template-text cache and the compiled-template cache. Call
-            this after changing template files at runtime to force a recompile on next render.</p>
-            <pre><code>Forma::clear_cache();</code></pre>
-
-            <h3>Forma::escape_html($string)</h3>
-            <p>Escape HTML special characters in a string.</p>
-            <pre><code><span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$safe</span> = Forma::escape_html(<span class="string">"&lt;script&gt;alert('xss')&lt;/script&gt;"</span>);
-<span class="comment"># Returns: &amp;lt;script&amp;gt;alert(&amp;#39;xss&amp;#39;)&amp;lt;/script&amp;gt;</span></code></pre>
-
-            <h2>Custom Helpers (Functional Macros)</h2>
-
-            <p>Register your own helper functions that can be called from templates. This allows you to extend Forma with domain-specific functionality.</p>
-
-            <h3>Forma::register_helper($name, $handler)</h3>
-            <p>Register a custom helper function.</p>
-            <pre><code><span class="comment"># Define a helper function</span>
-<span class="comment"># Arguments: $args (array ref), $vars (template variables)</span>
-<span class="comment"># Returns: string result</span>
-<span class="keyword">func</span> <span class="func">double_helper</span>(<span class="type">scalar</span> <span class="sigil">$args</span>, <span class="type">scalar</span> <span class="sigil">$vars</span>) <span class="type">str</span> {
-    <span class="keyword">my</span> <span class="type">array</span> <span class="sigil">@a</span> = <span class="sigil">@{$args}</span>;
-    <span class="keyword">if</span> (<span class="func">scalar</span>(<span class="sigil">@a</span>) == <span class="number">0</span>) {
-        <span class="keyword">return</span> <span class="string">"0"</span>;
-    }
-    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$n</span> = <span class="sigil">$a</span>[<span class="number">0</span>] + <span class="number">0</span>;
-    <span class="keyword">return</span> <span class="string">""</span> . (<span class="sigil">$n</span> * <span class="number">2</span>);
-}
-
-<span class="comment"># Register it</span>
-Forma::register_helper(<span class="string">"double"</span>, \&amp;double_helper);
-
-<span class="comment"># Use in templates</span>
-<span class="comment"># {{double count}}  -&gt; doubles the value of count</span>
-<span class="comment"># {{double 21}}     -&gt; outputs "42"</span></code></pre>
-
-            <h3>Using Custom Helpers in Templates</h3>
-            <p>Custom helpers can be used in two ways:</p>
-
-            <pre><code><span class="comment">&lt;!-- As a direct helper --&gt;</span>
-{{double count}}
-{{greet name "Hello"}}
-
-<span class="comment">&lt;!-- As a pipe filter --&gt;</span>
-{{count | double}}
-{{name | wrap "strong"}}</code></pre>
-
-            <h4>Example: Custom Helpers</h4>
-            <pre><code><span class="comment"># Greeting helper with optional salutation</span>
-<span class="keyword">func</span> <span class="func">greet_helper</span>(<span class="type">scalar</span> <span class="sigil">$args</span>, <span class="type">scalar</span> <span class="sigil">$vars</span>) <span class="type">str</span> {
-    <span class="keyword">my</span> <span class="type">array</span> <span class="sigil">@a</span> = <span class="sigil">@{$args}</span>;
-    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$name</span> = <span class="func">scalar</span>(<span class="sigil">@a</span>) > <span class="number">0</span> ? <span class="string">""</span> . <span class="sigil">$a</span>[<span class="number">0</span>] : <span class="string">"World"</span>;
-    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$greeting</span> = <span class="func">scalar</span>(<span class="sigil">@a</span>) > <span class="number">1</span> ? <span class="string">""</span> . <span class="sigil">$a</span>[<span class="number">1</span>] : <span class="string">"Hello"</span>;
-    <span class="keyword">return</span> <span class="sigil">$greeting</span> . <span class="string">", "</span> . <span class="sigil">$name</span> . <span class="string">"!"</span>;
-}
-
-Forma::register_helper(<span class="string">"greet"</span>, \&amp;greet_helper);
-
-<span class="comment"># Template usage:</span>
-<span class="comment"># {{greet name}}         -&gt; "Hello, Alice!"</span>
-<span class="comment"># {{greet name "Hi"}}    -&gt; "Hi, Alice!"</span>
-<span class="comment"># {{greet "Bob" "Hey"}}  -&gt; "Hey, Bob!"</span></code></pre>
-
-            <h4>Example: Custom Filter for Pipe Syntax</h4>
-            <pre><code><span class="comment"># Wrap text in HTML tags</span>
-<span class="keyword">func</span> <span class="func">wrap_filter</span>(<span class="type">scalar</span> <span class="sigil">$args</span>, <span class="type">scalar</span> <span class="sigil">$vars</span>) <span class="type">str</span> {
-    <span class="keyword">my</span> <span class="type">array</span> <span class="sigil">@a</span> = <span class="sigil">@{$args}</span>;
-    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$val</span> = <span class="func">scalar</span>(<span class="sigil">@a</span>) > <span class="number">0</span> ? <span class="string">""</span> . <span class="sigil">$a</span>[<span class="number">0</span>] : <span class="string">""</span>;
-    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$tag</span> = <span class="func">scalar</span>(<span class="sigil">@a</span>) > <span class="number">1</span> ? <span class="string">""</span> . <span class="sigil">$a</span>[<span class="number">1</span>] : <span class="string">"span"</span>;
-    <span class="keyword">return</span> <span class="string">"&lt;"</span> . <span class="sigil">$tag</span> . <span class="string">"&gt;"</span> . <span class="sigil">$val</span> . <span class="string">"&lt;/"</span> . <span class="sigil">$tag</span> . <span class="string">"&gt;"</span>;
-}
-
-Forma::register_helper(<span class="string">"wrap"</span>, \&amp;wrap_filter);
-
-<span class="comment"># Template usage with pipe syntax:</span>
-<span class="comment"># {{name | wrap "strong"}}  -&gt; "&lt;strong&gt;Alice&lt;/strong&gt;"</span>
-<span class="comment"># {{title | wrap "h1"}}     -&gt; "&lt;h1&gt;Page Title&lt;/h1&gt;"</span></code></pre>
-
-            <h3>Forma::unregister_helper($name)</h3>
-            <p>Remove a registered helper.</p>
-            <pre><code>Forma::unregister_helper(<span class="string">"double"</span>);</code></pre>
-
-            <h3>Forma::has_helper($name)</h3>
-            <p>Check if a helper is registered.</p>
-            <pre><code><span class="keyword">if</span> (Forma::has_helper(<span class="string">"greet"</span>)) {
-    <span class="func">say</span>(<span class="string">"greet helper is available"</span>);
-}</code></pre>
-
-            <h3>Forma::list_helpers()</h3>
-            <p>Get all registered helper names.</p>
-            <pre><code><span class="keyword">my</span> <span class="type">array</span> <span class="sigil">@helpers</span> = Forma::list_helpers();
-<span class="func">say</span>(<span class="string">"Registered: "</span> . <span class="func">join</span>(<span class="string">", "</span>, <span class="sigil">@helpers</span>));</code></pre>
-
-            <h3>Forma::clear_helpers()</h3>
-            <p>Remove all custom helpers.</p>
-            <pre><code>Forma::clear_helpers();</code></pre>
-
-            <h2>Example: Complete Web Page</h2>
-
-            <h3>layout.html</h3>
-            <pre><code>&lt;!DOCTYPE html&gt;
-&lt;html&gt;
-&lt;head&gt;
-    &lt;title&gt;{{title}} - My Site&lt;/title&gt;
-&lt;/head&gt;
-&lt;body&gt;
-    &lt;nav&gt;
-        {{#if logged_in}}
-            &lt;span&gt;Welcome, {{username}}&lt;/span&gt;
-            &lt;a href="/logout"&gt;Logout&lt;/a&gt;
-        {{else}}
-            &lt;a href="/login"&gt;Login&lt;/a&gt;
-        {{/if}}
-    &lt;/nav&gt;
-    &lt;main&gt;
-        {{content}}
-    &lt;/main&gt;
-&lt;/body&gt;
-&lt;/html&gt;</code></pre>
-
-            <h3>products.html</h3>
-            <pre><code>&lt;h1&gt;Products&lt;/h1&gt;
-
-{{#if has_products}}
-    &lt;div class="product-grid"&gt;
-    {{#each product in products}}
-        &lt;div class="product {{#if @first}}featured{{/if}}"&gt;
-            &lt;h2&gt;{{product.name}}&lt;/h2&gt;
-            &lt;p class="price"&gt;${{product.price}}&lt;/p&gt;
-            {{#if product.in_stock}}
-                &lt;button&gt;Add to Cart&lt;/button&gt;
-            {{else}}
-                &lt;span class="out-of-stock"&gt;Out of Stock&lt;/span&gt;
-            {{/if}}
-        &lt;/div&gt;
-    {{/each}}
-    &lt;/div&gt;
-{{else}}
-    &lt;p&gt;No products available.&lt;/p&gt;
-{{/if}}</code></pre>
-
-            <h3>Strada Code</h3>
-            <pre><code><span class="keyword">use</span> <span class="type">lib</span> <span class="string">"lib"</span>;
-<span class="keyword">use</span> Forma;
+            <pre><code><span class="keyword">use</span> <span class="keyword">lib</span> <span class="string">"lib"</span>;
+<span class="keyword">use</span> <span class="type">Forma</span>;
 
 <span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
-    Forma::init(<span class="string">"./templates"</span>);
-
-    <span class="keyword">my</span> <span class="type">hash</span> <span class="sigil">%vars</span> = ();
-    <span class="sigil">$vars</span>{<span class="string">"title"</span>} = <span class="string">"Products"</span>;
-    <span class="sigil">$vars</span>{<span class="string">"logged_in"</span>} = <span class="number">1</span>;
-    <span class="sigil">$vars</span>{<span class="string">"username"</span>} = <span class="string">"Alice"</span>;
-    <span class="sigil">$vars</span>{<span class="string">"products"</span>} = [
-        { <span class="string">"name"</span> => <span class="string">"Widget"</span>, <span class="string">"price"</span> => <span class="string">"19.99"</span>, <span class="string">"in_stock"</span> => <span class="number">1</span> },
-        { <span class="string">"name"</span> => <span class="string">"Gadget"</span>, <span class="string">"price"</span> => <span class="string">"29.99"</span>, <span class="string">"in_stock"</span> => <span class="number">0</span> },
-        { <span class="string">"name"</span> => <span class="string">"Gizmo"</span>, <span class="string">"price"</span> => <span class="string">"39.99"</span>, <span class="string">"in_stock"</span> => <span class="number">1</span> }
-    ];
-    <span class="sigil">$vars</span>{<span class="string">"has_products"</span>} = <span class="number">1</span>;
-
-    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$html</span> = Forma::render_with_layout(<span class="string">"products.html"</span>, <span class="string">"layout.html"</span>, \<span class="sigil">%vars</span>);
-    <span class="func">say</span>(<span class="sigil">$html</span>);
+    <span class="type">Forma</span>::<span class="func">init</span>(<span class="string">"./templates"</span>);
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$vars</span> = {
+        <span class="string">"title"</span> =&gt; <span class="string">"Users"</span>,
+        <span class="string">"users"</span> =&gt; [{ <span class="string">"name"</span> =&gt; <span class="string">"Al"</span> }, { <span class="string">"name"</span> =&gt; <span class="string">"Bo"</span> }]
+    };
+    <span class="func">print</span>(<span class="type">Forma</span>::<span class="func">render_safe</span>(<span class="string">"users.html"</span>, <span class="sigil">$vars</span>));
     <span class="keyword">return</span> <span class="number">0</span>;
 }</code></pre>
 
-            <h2>Using with Cannoli</h2>
+            <div class="info-box warning">
+                <strong>For HTML, use the <code>_safe</code> functions.</strong> <code>render_safe()</code> and <code>render_string_safe()</code> <a href="#safe">escape every value</a>. <code>render()</code> and <code>render_string()</code> escape nothing: they are for plain text, such as e-mail.
+            </div>
 
-            <p>Cannoli has its own built-in template engine (<code>$c-&gt;render(...)</code>), but a Cannoli application can use Forma as well. A Cannoli-style handler (registered with <code>Cannoli::App::get_c</code>) renders a page with Forma and writes it to the response:</p>
+            <h2>Values</h2>
 
-            <pre><code><span class="keyword">use</span> <span class="type">lib</span> <span class="string">"lib"</span>;
-<span class="keyword">use</span> Forma;
-
-<span class="keyword">func</span> <span class="func">handle_home</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
-    <span class="keyword">my</span> <span class="type">hash</span> <span class="sigil">%vars</span> = ();
-    <span class="sigil">$vars</span>{<span class="string">"title"</span>} = <span class="string">"Home"</span>;
-    <span class="sigil">$vars</span>{<span class="string">"message"</span>} = <span class="string">"Welcome to my site!"</span>;
-
-    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$html</span> = Forma::render_with_layout(<span class="string">"home.html"</span>, <span class="string">"layout.html"</span>, \<span class="sigil">%vars</span>);
-
-    <span class="sigil">$c</span>-&gt;status(<span class="number">200</span>);
-    <span class="sigil">$c</span>-&gt;content_type(<span class="string">"text/html"</span>);
-    <span class="sigil">$c</span>-&gt;write_body(<span class="sigil">$html</span>);
-    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;build_response();
-}
-
-<span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
-    Forma::init(<span class="string">"./templates"</span>);
-    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$app</span> = Cannoli::App::new();
-    Cannoli::App::get_c(<span class="sigil">$app</span>, <span class="string">"/"</span>, \&amp;handle_home);
-    <span class="keyword">return</span> Cannoli::App::run(<span class="sigil">$app</span>);
-}</code></pre>
-
-            <p>See the <a href="cannoli/index.html">Cannoli page</a> for how to build and run an application.</p>
-
-            <h2>Additional Built-in Helpers</h2>
-
-            <h3>Math Helpers</h3>
-
-            <p>Perform arithmetic operations in templates:</p>
-
-            <pre><code><span class="comment">&lt;!-- Basic arithmetic --&gt;</span>
-{{add count 10}}           <span class="comment">&lt;!-- count + 10 --&gt;</span>
-{{subtract total 5}}       <span class="comment">&lt;!-- total - 5 --&gt;</span>
-{{multiply price quantity}}<span class="comment">&lt;!-- price * quantity --&gt;</span>
-{{divide total count}}     <span class="comment">&lt;!-- total / count --&gt;</span>
-{{mod index 2}}            <span class="comment">&lt;!-- index % 2 (modulo) --&gt;</span>
-
-<span class="comment">&lt;!-- Rounding --&gt;</span>
-{{round price}}            <span class="comment">&lt;!-- Round to nearest integer --&gt;</span>
-{{round price 2}}          <span class="comment">&lt;!-- Round to 2 decimal places --&gt;</span></code></pre>
-
-            <h3>Additional String Helpers</h3>
-
-            <p>More string manipulation tools:</p>
-
-            <pre><code><span class="comment">&lt;!-- Replace text --&gt;</span>
-{{replace text "old" "new"}}     <span class="comment">&lt;!-- Replace all occurrences --&gt;</span>
-
-<span class="comment">&lt;!-- String checks (output "1" or "0") --&gt;</span>
-{{contains name "admin"}}
-{{starts_with filename "temp_"}}
-{{ends_with filename ".txt"}}
-
-<span class="comment">&lt;!-- A helper call in parentheses can be an #if / #unless condition --&gt;</span>
-{{#if (contains name "admin")}}Admin{{/if}}
-
-<span class="comment">&lt;!-- Padding --&gt;</span>
-{{pad_left id 5 "0"}}      <span class="comment">&lt;!-- "42" -&gt; "00042" --&gt;</span>
-{{pad_right name 10 "."}}  <span class="comment">&lt;!-- "Bob" -&gt; "Bob......." --&gt;</span>
-
-<span class="comment">&lt;!-- Repeat string --&gt;</span>
-{{repeat "=" 20}}          <span class="comment">&lt;!-- "====================" --&gt;</span>
-{{repeat stars 3}}         <span class="comment">&lt;!-- the value of stars, 3 times --&gt;</span>
-{{repeat "*" rating}}      <span class="comment">&lt;!-- the count can be a variable --&gt;</span>
-
-<span class="comment">&lt;!-- Strip HTML tags --&gt;</span>
-{{strip_tags html_content}}<span class="comment">&lt;!-- Remove all HTML tags --&gt;</span></code></pre>
-
-            <h3>URL Encoding</h3>
-
-            <p>Encode and decode URL components:</p>
-
-            <pre><code><span class="comment">&lt;!-- Encode for use in URLs --&gt;</span>
-&lt;a href="/search?q={{url_encode query}}"&gt;Search&lt;/a&gt;
-
-<span class="comment">&lt;!-- Decode URL-encoded strings --&gt;</span>
-{{url_decode encoded_text}}</code></pre>
-
-            <h3>Date and Time Helpers</h3>
-
-            <p>Format dates and display relative time:</p>
-
-            <pre><code><span class="comment">&lt;!-- Format timestamps (local time) --&gt;</span>
-{{date_format timestamp "YYYY-MM-DD"}}      <span class="comment">&lt;!-- 2026-01-27 --&gt;</span>
-{{date_format timestamp "MMM d, YYYY"}}     <span class="comment">&lt;!-- Jan 27, 2026 --&gt;</span>
-{{date_format timestamp "HH:mm:ss"}}        <span class="comment">&lt;!-- 14:30:45 --&gt;</span>
-{{date_format timestamp "hh:mm A"}}         <span class="comment">&lt;!-- 02:30 PM --&gt;</span>
-{{date_format now "YYYY"}}                  <span class="comment">&lt;!-- current year --&gt;</span>
-
-<span class="comment">&lt;!-- Relative time (time ago) --&gt;</span>
-{{time_ago created_at}}    <span class="comment">&lt;!-- "5 minutes ago", "2 hours ago", "3 days ago" --&gt;</span></code></pre>
-
-            <p>The timestamp is Unix seconds (a number, a variable, or <code>now</code>). Any character of the format that is not a code is copied as-is, so avoid literal <code>d</code>, <code>A</code> and <code>a</code> in the surrounding text.</p>
-
-            <table>
-                <tr><th>Format Code</th><th>Description</th><th>Example</th></tr>
-                <tr><td><code>YYYY</code></td><td>4-digit year</td><td>2026</td></tr>
-                <tr><td><code>MM</code></td><td>Month (01-12)</td><td>01</td></tr>
-                <tr><td><code>MMM</code></td><td>Abbreviated month</td><td>Jan</td></tr>
-                <tr><td><code>DD</code></td><td>Day (01-31)</td><td>07</td></tr>
-                <tr><td><code>d</code></td><td>Day without padding</td><td>7</td></tr>
-                <tr><td><code>HH</code></td><td>Hour (00-23)</td><td>14</td></tr>
-                <tr><td><code>hh</code></td><td>Hour (01-12)</td><td>02</td></tr>
-                <tr><td><code>mm</code></td><td>Minute (00-59)</td><td>30</td></tr>
-                <tr><td><code>ss</code></td><td>Second (00-59)</td><td>45</td></tr>
-                <tr><td><code>A</code></td><td>AM/PM</td><td>PM</td></tr>
-                <tr><td><code>a</code></td><td>am/pm</td><td>pm</td></tr>
-            </table>
-
-            <h3>Currency and Percentage Formatting</h3>
-
-            <pre><code><span class="comment">&lt;!-- Currency formatting --&gt;</span>
-{{currency price}}         <span class="comment">&lt;!-- "$1,234.56" (default USD) --&gt;</span>
-{{currency price "EUR"}}   <span class="comment">&lt;!-- "€1,234.56" --&gt;</span>
-{{currency price "GBP"}}   <span class="comment">&lt;!-- "£1,234.56" --&gt;</span>
-{{currency price "JPY"}}   <span class="comment">&lt;!-- "¥1,235" (JPY and KRW have no minor unit) --&gt;</span>
-
-<span class="comment">&lt;!-- Percentage formatting --&gt;</span>
-{{percent ratio}}          <span class="comment">&lt;!-- 0.75 -&gt; "75%" --&gt;</span>
-{{percent ratio 1}}        <span class="comment">&lt;!-- 0.756 -&gt; "75.6%" --&gt;</span></code></pre>
-
-            <h3>Inline Conditional (iif)</h3>
-
-            <p>Ternary-style conditionals in a single expression:</p>
-
-            <pre><code><span class="comment">&lt;!-- value if true : value if false --&gt;</span>
-{{iif is_active "Active" "Inactive"}}
-{{iif count "Has items" "Empty"}}
-
-<span class="comment">&lt;!-- Use in attributes --&gt;</span>
-&lt;button class="btn {{iif primary 'btn-primary' 'btn-secondary'}}"&gt;
-    {{label}}
-&lt;/button&gt;</code></pre>
-
-            <h2>Complete Helper Reference</h2>
+            <pre><code>{{user.name}} lives in {{user.address.city}}.
+First: {{items[0]}}, last: {{items[-1]}}, how many: {{items.length}}
+{{prices["unit price"]}} {{prices[key]}}</code></pre>
 
             <table>
                 <thead>
-                    <tr><th>Category</th><th>Helper</th><th>Usage</th></tr>
+                    <tr><th>Tag</th><th>Value</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td rowspan="4">String</td><td>upper</td><td><code>{{upper name}}</code></td></tr>
-                    <tr><td>lower</td><td><code>{{lower name}}</code></td></tr>
-                    <tr><td>capitalize</td><td><code>{{capitalize name}}</code></td></tr>
-                    <tr><td>truncate</td><td><code>{{truncate text 50}}</code></td></tr>
-                    <tr><td rowspan="6">String (adv)</td><td>replace</td><td><code>{{replace text "a" "b"}}</code></td></tr>
-                    <tr><td>contains</td><td><code>{{contains str "sub"}}</code></td></tr>
-                    <tr><td>starts_with</td><td><code>{{starts_with str "pre"}}</code></td></tr>
-                    <tr><td>ends_with</td><td><code>{{ends_with str "suf"}}</code></td></tr>
-                    <tr><td>pad_left</td><td><code>{{pad_left n 5 "0"}}</code></td></tr>
-                    <tr><td>pad_right</td><td><code>{{pad_right s 10 "."}}</code></td></tr>
-                    <tr><td rowspan="4">Array</td><td>length</td><td><code>{{length items}}</code></td></tr>
-                    <tr><td>first</td><td><code>{{first items}}</code></td></tr>
-                    <tr><td>last</td><td><code>{{last items}}</code></td></tr>
-                    <tr><td>join</td><td><code>{{join items ", "}}</code></td></tr>
-                    <tr><td rowspan="6">Math</td><td>add</td><td><code>{{add a b}}</code></td></tr>
-                    <tr><td>subtract</td><td><code>{{subtract a b}}</code></td></tr>
-                    <tr><td>multiply</td><td><code>{{multiply a b}}</code></td></tr>
-                    <tr><td>divide</td><td><code>{{divide a b}}</code></td></tr>
-                    <tr><td>mod</td><td><code>{{mod a b}}</code></td></tr>
-                    <tr><td>round</td><td><code>{{round n 2}}</code></td></tr>
-                    <tr><td rowspan="4">Numbers</td><td>commas</td><td><code>{{commas 1234567}}</code></td></tr>
-                    <tr><td>format_number</td><td><code>{{format_number pi 2}}</code></td></tr>
-                    <tr><td>currency</td><td><code>{{currency price "USD"}}</code></td></tr>
-                    <tr><td>percent</td><td><code>{{percent ratio 1}}</code></td></tr>
-                    <tr><td rowspan="3">Date/Time</td><td>date_format</td><td><code>{{date_format ts "YYYY-MM-DD"}}</code></td></tr>
-                    <tr><td>time_ago</td><td><code>{{time_ago timestamp}}</code></td></tr>
-                    <tr><td>plural</td><td><code>{{plural n "item" "items"}}</code></td></tr>
-                    <tr><td rowspan="3">URL/HTML</td><td>url_encode</td><td><code>{{url_encode query}}</code></td></tr>
-                    <tr><td>url_decode</td><td><code>{{url_decode str}}</code></td></tr>
-                    <tr><td>strip_tags</td><td><code>{{strip_tags html}}</code></td></tr>
-                    <tr><td rowspan="3">Utility</td><td>repeat</td><td><code>{{repeat "=" 20}}</code></td></tr>
-                    <tr><td>iif</td><td><code>{{iif cond "yes" "no"}}</code></td></tr>
-                    <tr><td>json</td><td><code>{{json object}}</code></td></tr>
+                    <tr><td><code>{{name}}</code>, <code>{{user.address.city}}</code></td><td>A variable, or a field inside it</td></tr>
+                    <tr><td><code>{{items[0]}}</code>, <code>{{items.0}}</code>, <code>{{items[-1]}}</code></td><td>An element of a list</td></tr>
+                    <tr><td><code>{{prices["unit price"]}}</code>, <code>{{prices[key]}}</code></td><td>A hash value; the second key comes from a variable</td></tr>
+                    <tr><td><code>{{items.length}}</code></td><td>Number of elements, hash keys or characters</td></tr>
+                    <tr><td><code>{{this}}</code>, <code>{{.}}</code></td><td>The current item</td></tr>
+                    <tr><td><code>{{../name}}</code></td><td>A variable from outside the loop or partial</td></tr>
+                    <tr><td><code>{{@root.name}}</code></td><td>A variable your program passed in</td></tr>
                 </tbody>
             </table>
 
-            <h2 id="compiled-cache">Compiled-template caching</h2>
-            <p>Rendering a template means walking its text and resolving every
-            <code>{{...}}</code> tag, loop, and conditional. Done naively that structural
-            work &mdash; splitting literals, finding block boundaries, and re-parsing each
-            loop and <code>if</code> body once per iteration &mdash; would repeat on every
-            single render. For a template rendered on every web request, that is pure waste.</p>
+            <p>A variable that does not exist is empty. To show something else, use <code>default</code>:</p>
 
-            <p>Forma avoids it automatically. The first time you render a template by name,
-            <code>Forma::render($name, $vars)</code> parses it into a compiled form (a node
-            list) and caches that, keyed by the template name. Every later render with the
-            same name skips the parse entirely and just executes the compiled form against
-            your variables. Loop and conditional bodies are parsed <em>once</em> instead of
-            once per iteration. Output is byte-for-byte identical to the uncached path.</p>
+            <pre><code>Hello, {{username | default "Guest"}}!</code></pre>
 
-            <p>In practice this makes a hot template render several times faster &mdash;
-            roughly 3&times; on loop-heavy templates and 5&times; or more on
-            field-heavy ones.</p>
+            <h2>Conditions</h2>
 
-            <h3>It is automatic &mdash; there is no special mode to enable</h3>
-            <p>Caching is on by default. You get the speedup simply by rendering the same
-            template name more than once (which a web server does on every request). The
-            only thing to know:</p>
-            <ul>
-                <li>Use <code>Forma::render("name.html", \%vars)</code> for the cached fast
-                path. Partials (<code>{{&gt; nav.html}}</code>) and layouts go through
-                <code>render()</code> too, so they are cached as well.</li>
-                <li><code>Forma::render_string($template, \%vars)</code> has no name to key a
-                cache on, so it compiles fresh every call. Prefer <code>render($name)</code>
-                on hot paths.</li>
-            </ul>
+            <pre><code>{{#if user.admin &amp;&amp; !user.locked}}
+    &lt;a href="/admin"&gt;Administration&lt;/a&gt;
+{{else if count &gt; limit || role == "owner"}}
+    &lt;p&gt;Over the limit&lt;/p&gt;
+{{else if (contains tags "new")}}
+    &lt;p&gt;New&lt;/p&gt;
+{{else}}
+    &lt;p&gt;Nothing special&lt;/p&gt;
+{{/if}}
 
-            <pre><code><span class="comment"># Worker init (once)</span>
-Forma::init(<span class="string">"/var/www/templates"</span>);
-Forma::set_cache(<span class="number">1</span>);                  <span class="comment"># already the default</span>
-
-<span class="comment"># Per request: compiled once, reused on every later request</span>
-<span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$page</span> = Forma::render(<span class="string">"dashboard.html"</span>, \<span class="sigil">%vars</span>);</code></pre>
-
-            <h3>Development: live template edits</h3>
-            <p>While iterating on template files, disable caching so changes show up without
-            a restart (each render then re-reads and re-compiles), or clear the cache when a
-            file changes:</p>
-            <pre><code>Forma::set_cache(<span class="number">0</span>);   <span class="comment"># re-read + re-compile on every render</span>
-<span class="comment"># ...or, keep caching on and drop it when a template changes:</span>
-Forma::clear_cache();</code></pre>
-
-            <h2>Best Practices</h2>
+{{#unless items}}&lt;p&gt;Your cart is empty.&lt;/p&gt;{{/unless}}</code></pre>
 
             <ul>
-                <li><strong>Use layouts</strong>: Keep common HTML structure in a layout file to avoid repetition.</li>
-                <li><strong>Use render_safe()</strong> for user-generated content to prevent XSS attacks.</li>
-                <li><strong>Enable caching in production</strong>: Templates are cached by default for performance.</li>
-                <li><strong>Disable caching in development</strong>: Use <code>Forma::set_cache(0)</code> to see template changes immediately.</li>
-                <li><strong>Pre-compute booleans</strong>: Set <code>has_items</code> in your code rather than checking array length in templates.</li>
-                <li><strong>Use partials</strong>: Break large templates into smaller, reusable pieces with <code>include()</code>.</li>
+                <li>Operators: <code>==</code> <code>!=</code> <code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code>, <code>!</code> (or <code>not</code>), <code>&amp;&amp;</code> (<code>and</code>), <code>||</code> (<code>or</code>), and parentheses.</li>
+                <li>Text needs quotes: <code>role == owner</code> compares with a variable named <code>owner</code>.</li>
+                <li>Missing values, <code>""</code>, <code>0</code> and an empty list are false. An empty hash is true.</li>
             </ul>
 
-            <div class="tip">
-                <strong>Tip:</strong> <code>examples/test_forma_comprehensive.strada</code> and <code>examples/test_forma_custom_helpers.strada</code> in the Strada repository exercise most of the features on this page.
-            </div>
+            <h3>switch</h3>
+
+            <pre><code>{{#switch role}}
+    {{#case "admin" "owner"}}Full access{{/case}}
+    {{#case "guest"}}Read only{{/case}}
+    {{#default}}Member{{/default}}
+{{/switch}}</code></pre>
+
+            <p>There are also blocks that compare two values: <code>{{#if_eq status "active"}}</code>, <code>if_ne</code>, <code>if_gt</code>, <code>if_lt</code>, <code>if_ge</code> and <code>if_le</code>.</p>
+
+            <h2>Loops</h2>
+
+            <pre><code>{{#each users}}&lt;li&gt;{{name}}&lt;/li&gt;{{else}}&lt;li&gt;Nobody&lt;/li&gt;{{/each}}
+
+{{#each user in users}}&lt;li&gt;{{user.name}}: {{user.email}}&lt;/li&gt;{{/each}}
+
+{{#each key, value in settings}}{{key}}={{value}} {{/each}}
+
+{{#range 1 pages}}&lt;a href="/page/{{.}}"&gt;{{.}}&lt;/a&gt;{{/range}}</code></pre>
+
+            <p>A hash is read in the order its keys were added. Inside a loop, these are set:</p>
+
+            <table>
+                <thead>
+                    <tr><th>Name</th><th>Value</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>@index</code>, <code>@number</code></td><td>Position, from 0 and from 1</td></tr>
+                    <tr><td><code>@key</code></td><td>The hash key (for a list, the index)</td></tr>
+                    <tr><td><code>@first</code>, <code>@last</code>, <code>@even</code>, <code>@odd</code></td><td>1 or 0</td></tr>
+                </tbody>
+            </table>
+
+            <pre><code>{{#each tags}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</code></pre>
+
+            <h2>Changing the Scope</h2>
+
+            <p><code>with</code> opens an object, so its fields can be used directly. <code>set</code> assigns a variable:</p>
+
+            <pre><code>{{#with user}}{{name}} from {{city}}{{else}}Not logged in{{/with}}
+
+{{#set total = 0}}
+{{#each items}}{{#set total = (add total price)}}{{/each}}
+Total: {{total}}</code></pre>
+
+            <h2>Partials and Layouts</h2>
+
+            <p>A partial is a template used inside another. It sees the variables around it, and you can pass it more:</p>
+
+            <pre><code>&lt;div class="card"&gt;{{title}} ({{size}})&lt;/div&gt;</code></pre>
+
+            <pre><code>{{&gt; card.html title="Hello" size=(add n 1)}}
+{{&gt; card.html item}}                 <span class="comment">{{! The fields of item become variables }}</span>
+{{&gt; (lookup layouts kind)}}          <span class="comment">{{! The name comes from an expression }}</span></code></pre>
+
+            <p>A layout is the frame around a page. The rendered page is in <code>content</code>; write it with three braces, because it is finished HTML:</p>
+
+            <pre><code>&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;&lt;title&gt;{{title}}&lt;/title&gt;&lt;/head&gt;
+&lt;body&gt;{{{content}}}&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+
+            <pre><code><span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$html</span> = <span class="type">Forma</span>::<span class="func">render_with_layout</span>(<span class="string">"users.html"</span>, <span class="string">"layout.html"</span>, <span class="sigil">$vars</span>);</code></pre>
+
+            <p><code>render_with_layout()</code> escapes nothing, so for HTML do its two steps with <code>render_safe()</code>:</p>
+
+            <pre><code><span class="sigil">$vars</span>-&gt;{<span class="string">"content"</span>} = <span class="type">Forma</span>::<span class="func">render_safe</span>(<span class="string">"users.html"</span>, <span class="sigil">$vars</span>);
+<span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$html</span> = <span class="type">Forma</span>::<span class="func">render_safe</span>(<span class="string">"layout.html"</span>, <span class="sigil">$vars</span>);</code></pre>
+
+            <h2>Helpers and Filters</h2>
+
+            <p>Call a helper with its arguments, or send a value through it with <code>|</code>. Both do the same, and calls can be nested in parentheses:</p>
+
+            <pre><code>{{upper name}}
+{{name | upper}}
+{{truncate (upper name) 8}}
+{{commas price}}
+{{plural n "item" "items"}}
+{{date_format when "D MMMM YYYY [at] HH:mm"}}
+{{iif n "yes" "no"}}</code></pre>
+
+            <p>Output:</p>
+
+            <pre><code>ALICE COOPER
+ALICE COOPER
+ALICE CO...
+1,234,567
+1 item
+26 December 2026 at 09:30
+yes</code></pre>
+
+            <table>
+                <thead>
+                    <tr><th>Kind</th><th>Helpers</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Text</td><td><code>upper</code> <code>lower</code> <code>capitalize</code> <code>trim</code> <code>reverse</code> <code>strip_tags</code> <code>nl2br</code> <code>truncate S N</code> <code>replace S FIND WITH</code> <code>contains S X</code> <code>starts_with S X</code> <code>ends_with S X</code> <code>pad_left S N CHAR</code> <code>pad_right S N CHAR</code> <code>repeat S N</code> <code>plural N ONE MANY</code></td></tr>
+                    <tr><td>Lists</td><td><code>length</code> <code>first</code> <code>last</code> <code>reverse</code> <code>join LIST SEP</code> <code>contains LIST X</code> <code>lookup OBJECT KEY</code></td></tr>
+                    <tr><td>Numbers</td><td><code>add</code> <code>subtract</code> <code>multiply</code> <code>divide</code> <code>mod</code> <code>round N PLACES</code> <code>format_number N PLACES</code> <code>commas</code> <code>money</code> <code>currency N CODE</code> <code>percent N PLACES</code></td></tr>
+                    <tr><td>Dates</td><td><code>date_format WHEN FORMAT</code> <code>time_ago WHEN</code></td></tr>
+                    <tr><td>Choice</td><td><code>default V OTHER</code> <code>iif CONDITION YES NO</code></td></tr>
+                    <tr><td>Output</td><td><code>json</code> <code>dump</code> <code>raw</code> <code>escape</code> <code>js</code> <code>css</code> <code>safe_url</code> <code>url_encode</code> <code>url_decode</code></td></tr>
+                </tbody>
+            </table>
+
+            <h3>Dates</h3>
+
+            <p><code>date_format</code> takes a Unix time, <code>"now"</code>, or a date such as <code>2026-12-26 09:30:00</code>, in local time. The format uses these codes, or those of strftime (<code>"%Y-%m-%d"</code>). Put text in brackets if it could be taken for a code.</p>
+
+            <table>
+                <thead>
+                    <tr><th>Codes</th><th>Meaning</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>YYYY</code> <code>YY</code></td><td>Year: 2026, 26</td></tr>
+                    <tr><td><code>MMMM</code> <code>MMM</code> <code>MM</code> <code>M</code></td><td>Month: January, Jan, 01, 1</td></tr>
+                    <tr><td><code>DD</code> <code>D</code> <code>dddd</code> <code>ddd</code></td><td>Day: 07, 7, Wednesday, Wed</td></tr>
+                    <tr><td><code>HH</code> <code>H</code> <code>hh</code> <code>h</code></td><td>Hour, of 24 or 12</td></tr>
+                    <tr><td><code>mm</code> <code>m</code> <code>ss</code> <code>s</code></td><td>Minute, second</td></tr>
+                    <tr><td><code>A</code> <code>a</code></td><td>PM, pm</td></tr>
+                </tbody>
+            </table>
+
+            <h2>Your Own Helpers</h2>
+
+            <p>A helper is a function that gets its argument values and the template's variables:</p>
+
+            <pre><code><span class="keyword">func</span> <span class="func">initials</span>(<span class="type">scalar</span> <span class="sigil">$args</span>, <span class="type">scalar</span> <span class="sigil">$vars</span>) <span class="type">str</span> {
+    <span class="keyword">return</span> <span class="func">join</span>(<span class="string">""</span>, map { <span class="func">substr</span>(<span class="sigil">$_</span>, <span class="number">0</span>, <span class="number">1</span>); } <span class="func">split</span>(<span class="string">" "</span>, <span class="sigil">$args</span>-&gt;[<span class="number">0</span>]));
+}</code></pre>
+
+            <pre><code><span class="type">Forma</span>::<span class="func">register_helper</span>(<span class="string">"initials"</span>, \&amp;initials);</code></pre>
+
+            <pre><code>{{initials name}} or {{name | initials}}</code></pre>
+
+            <p>In safe mode its result is escaped like any other value.</p>
+
+            <h3>Block helpers</h3>
+
+            <p>A block helper also gets the block between its tags. <code>render()</code> gives the body, <code>inverse()</code> the part after <code>{{else}}</code>, and <code>scope()</code> the surrounding variables with some added. Its result is written as it is:</p>
+
+            <pre><code><span class="keyword">func</span> <span class="func">panel</span>(<span class="type">scalar</span> <span class="sigil">$args</span>, <span class="type">scalar</span> <span class="sigil">$vars</span>, <span class="type">scalar</span> <span class="sigil">$block</span>) <span class="type">str</span> {
+    <span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$inner</span> = <span class="sigil">$block</span>-&gt;<span class="func">scope</span>({ <span class="string">"title"</span> =&gt; <span class="sigil">$args</span>-&gt;[<span class="number">0</span>] });
+    <span class="keyword">return</span> <span class="string">"&lt;section&gt;"</span> . <span class="sigil">$block</span>-&gt;<span class="func">render</span>(<span class="sigil">$inner</span>) . <span class="string">"&lt;/section&gt;"</span>;
+}</code></pre>
+
+            <pre><code><span class="type">Forma</span>::<span class="func">register_block_helper</span>(<span class="string">"panel"</span>, \&amp;panel);</code></pre>
+
+            <pre><code>{{#panel "News"}}&lt;h2&gt;{{title}}&lt;/h2&gt;{{/panel}}</code></pre>
+
+            <h2 id="safe">Safe Mode</h2>
+
+            <p><code>render_safe()</code> follows the HTML around each tag and escapes the value for that place:</p>
+
+            <pre><code>&lt;p title="{{name}}"&gt;{{name}}&lt;/p&gt;
+&lt;a href="{{link}}"&gt;Link&lt;/a&gt;
+&lt;script&gt;var user = {{user}}; say('{{name}}');&lt;/script&gt;</code></pre>
+
+            <p>Output:</p>
+
+            <pre><code>&lt;p title="O&amp;#39;Neil &amp;lt;b&amp;gt;"&gt;O&amp;#39;Neil &amp;lt;b&amp;gt;&lt;/p&gt;
+&lt;a href="#"&gt;Link&lt;/a&gt;
+&lt;script&gt;var user = {"name":"Al","tags":["a"]}; say('O\u0027Neil \u003Cb\u003E');&lt;/script&gt;</code></pre>
+
+            <table>
+                <thead>
+                    <tr><th>Where the tag stands</th><th>What is written</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Text and ordinary attributes</td><td><code>&amp; &lt; &gt; " '</code> as entities</td></tr>
+                    <tr><td>Start of <code>href</code>, <code>src</code>, <code>action</code> ...</td><td>The same, and <code>#</code> for an unsafe address such as <code>javascript:</code></td></tr>
+                    <tr><td><code>&lt;script&gt;</code>, <code>onclick=</code> ...</td><td>A JavaScript value: quoted text, a number, or JSON</td></tr>
+                    <tr><td>Inside a JavaScript string</td><td>Text escaped for that string</td></tr>
+                    <tr><td><code>&lt;style&gt;</code>, <code>style=</code></td><td>Text escaped for CSS</td></tr>
+                </tbody>
+            </table>
+
+            <p>For HTML you made yourself and trust, <code>{{{html}}}</code> or <code>{{html | raw}}</code> writes the value unchanged.</p>
+
+            <p>The branches of a block must end in the same place. <code>&lt;a {{#if x}}title="{{/if}}&gt;</code> is an error in safe mode, because what follows would be inside the attribute in one case only.</p>
+
+            <h2>White Space, Comments, Literal Braces</h2>
+
+            <pre><code>[   {{~name~}}   ]              <span class="comment">{{! ~ removes the white space on that side }}</span>
+<span class="comment">{{!-- A comment, which may contain {{tags}} --}}</span>
+\{{name}}                       <span class="comment">{{! Prints the tag itself }}</span>
+{{#raw}}{{left alone}}{{/raw}}</code></pre>
+
+            <h2>Errors</h2>
+
+            <p>A mistake in a template throws, with the place and the reason:</p>
+
+            <pre><code><span class="keyword">try</span> {
+    <span class="func">print</span>(<span class="type">Forma</span>::<span class="func">render_string</span>(<span class="string">"{{uper name}}"</span>, {}));
+} <span class="keyword">catch</span> (<span class="sigil">$e</span>) {
+    <span class="func">say</span>(<span class="sigil">$e</span>);
+}</code></pre>
+
+            <p>This prints <code>Forma: (string) line 1: unknown helper 'uper' in {{uper name}}</code>.</p>
+
+            <p>Unknown helpers and blocks, missing arguments or partials, and blocks that are not closed or closed wrongly all throw. Only a missing variable is silent.</p>
+
+            <h2>Speed</h2>
+
+            <p><code>render()</code> and <code>render_safe()</code> read and parse a template file once and keep the result, as do partials and layouts. While you are editing templates, turn that off so changes show up without a restart:</p>
+
+            <pre><code><span class="type">Forma</span>::<span class="func">set_cache</span>(<span class="number">0</span>);      <span class="comment"># Read the files again for every page</span>
+<span class="type">Forma</span>::<span class="func">set_cache</span>(<span class="number">1</span>);      <span class="comment"># The default</span>
+<span class="type">Forma</span>::<span class="func">clear_cache</span>();     <span class="comment"># Forget what was read so far</span></code></pre>
+
+            <p>A template held in a string is parsed on every call. To render one many times, compile it once (this does not escape):</p>
+
+            <pre><code><span class="keyword">my</span> <span class="type">scalar</span> <span class="sigil">$compiled</span> = <span class="type">Forma</span>::<span class="func">compile</span>(<span class="string">"Hello, {{name}}!"</span>);
+<span class="keyword">foreach</span> <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$name</span> (<span class="string">"Al"</span>, <span class="string">"Bo"</span>) {
+    <span class="func">say</span>(<span class="type">Forma</span>::<span class="func">execute</span>(<span class="sigil">$compiled</span>, { <span class="string">"name"</span> =&gt; <span class="sigil">$name</span> }));
+}</code></pre>
+
+            <h2>Using Forma with Cannoli</h2>
+
+            <p>Cannoli has a template engine of its own, but a handler can use Forma as well:</p>
+
+            <pre><code><span class="keyword">func</span> <span class="func">handle_home</span>(<span class="type">scalar</span> <span class="sigil">$c</span>) <span class="type">hash</span> {
+    <span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$html</span> = <span class="type">Forma</span>::<span class="func">render_safe</span>(<span class="string">"home.html"</span>, { <span class="string">"title"</span> =&gt; <span class="string">"Home"</span> });
+    <span class="sigil">$c</span>-&gt;<span class="func">status</span>(<span class="number">200</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">content_type</span>(<span class="string">"text/html"</span>);
+    <span class="sigil">$c</span>-&gt;<span class="func">write_body</span>(<span class="sigil">$html</span>);
+    <span class="keyword">return</span> <span class="sigil">$c</span>-&gt;<span class="func">build_response</span>();
+}</code></pre>
+
+            <p>See the <a href="cannoli.html">Cannoli page</a> for how to build and run an application.</p>
+
+            <h2>Function Reference</h2>
+
+            <table>
+                <thead>
+                    <tr><th>Function</th><th>Description</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>init($dir)</code>, <code>set_dir($dir)</code>, <code>get_dir()</code></td><td>The template directory</td></tr>
+                    <tr><td><code>render_safe($name, $vars)</code></td><td>Render a file as HTML</td></tr>
+                    <tr><td><code>render_string_safe($text, $vars)</code></td><td>Render a string as HTML</td></tr>
+                    <tr><td><code>render($name, $vars)</code>, <code>render_string($text, $vars)</code></td><td>The same without escaping</td></tr>
+                    <tr><td><code>render_with_layout($name, $layout, $vars)</code></td><td>A page inside a layout</td></tr>
+                    <tr><td><code>include($name, $vars)</code>, <code>load($name)</code></td><td>Render a partial, or read a template's text</td></tr>
+                    <tr><td><code>compile($text)</code>, <code>execute($compiled, $vars)</code></td><td>Parse once, run often</td></tr>
+                    <tr><td><code>set_cache($on)</code>, <code>clear_cache()</code></td><td>Keep parsed templates, or forget them</td></tr>
+                    <tr><td><code>register_helper($name, $function)</code>, <code>unregister_helper($name)</code>, <code>has_helper($name)</code>, <code>list_helpers()</code></td><td>Your helpers</td></tr>
+                    <tr><td><code>register_block_helper($name, $function)</code>, <code>unregister_block_helper($name)</code>, <code>has_block_helper($name)</code></td><td>Your block helpers</td></tr>
+                    <tr><td><code>clear_helpers()</code></td><td>Remove all of them</td></tr>
+                    <tr><td><code>escape_html($s)</code>, <code>escape_js($s)</code>, <code>escape_css($s)</code>, <code>safe_url($s)</code></td><td>The escapes of safe mode, for your own code</td></tr>
+                </tbody>
+            </table>
 
         </main>
     </div>

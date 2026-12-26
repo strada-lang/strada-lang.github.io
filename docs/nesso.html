@@ -308,7 +308,7 @@
             <pre><code><span class="sigil">$n</span>-&gt;<span class="func">update_all</span>(<span class="string">"posts"</span>, { <span class="string">"views"</span> =&gt; { <span class="string">"&lt;"</span> =&gt; <span class="number">10</span> } }, { <span class="string">"views"</span> =&gt; <span class="number">0</span> });
 <span class="sigil">$n</span>-&gt;<span class="func">delete_all</span>(<span class="string">"posts"</span>, { <span class="string">"views"</span> =&gt; <span class="number">0</span> });</code></pre>
 
-            <div class="tip">
+            <div class="info-box warning">
                 <strong>Careful:</strong> empty conditions (<code>{}</code>) match every row.
             </div>
 
@@ -639,7 +639,7 @@
 
             <p>With <code>use Nesso::Record</code>, records have <code>save()</code>, <code>update($attrs)</code>, <code>delete()</code>, <code>restore()</code>, <code>purge()</code>, <code>reload()</code>, <code>valid()</code>, <code>errors()</code>, <code>changed()</code>, <code>related($name)</code>, <code>attach()</code>, <code>detach()</code>, <code>set_related()</code>, <code>to_hash()</code>, <code>to_json()</code>, <code>id()</code>, <code>model()</code> and <code>is_new()</code>.</p>
 
-            <div class="tip">
+            <div class="info-box">
                 <strong>Tip:</strong> Nesso is built on <a href="dbi.html">DBI</a>. The connection is always there as <code>$n-&gt;get_db()</code>.
             </div>
 
