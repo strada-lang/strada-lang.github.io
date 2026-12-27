@@ -68,6 +68,8 @@
             <h1>Libraries <span>Guide</span></h1>
             <p class="subtitle">Create, distribute, and use reusable Strada libraries.</p>
 
+            <p>Looking for a module to use? See <a href="#standard-libraries">what comes with Strada</a>, or install one that others have written with <strong>pacco</strong>, Strada's package manager: <code>pacco search web</code>, then <code>pacco add NAME</code>. <a href="../packages.html">Browse the packages</a>.</p>
+
             <h2>Overview</h2>
 
             <p>Strada supports separate compilation: each library is precompiled once, then linked into programs that use it — so a large project doesn't recompile the world on every build.</p>
@@ -533,9 +535,53 @@ mv MathLib.a lib/</code></pre>
 
             <p>Or declare the dependency in the library itself with <code>link_lib "z";</code> so that programs using it link <code>-lz</code> automatically (see <a href="#link-lib">link_lib</a>).</p>
 
-            <h2>Standard Libraries</h2>
+            <h2 id="standard-libraries">Standard Libraries</h2>
 
-            <p>Strada includes several standard libraries that require external dependencies. Use <code>./configure</code> and <code>make libs</code> to build them with auto-detected dependencies.</p>
+            <p>Strada comes with well over a hundred modules. Most are written in Strada and need no build step. The few that use a C library, such as DBI and ssl, are built by <code>./configure</code> and <code>make libs</code>.</p>
+
+            <div class="card">
+                <h4>Looking for something else? Try pacco</h4>
+                <p><strong>pacco</strong> is Strada's package manager, and it comes with Strada. It installs modules other people have written, straight from their GitHub repositories, and remembers the exact version and a checksum of each one, so every machine gets the same code.</p>
+                <pre style="margin-top: 1rem"><code>pacco search web           <span class="comment"># what is there</span>
+pacco add NAME             <span class="comment"># install it for this project</span></code></pre>
+                <p>Wrote a module that others could use? <code>pacco publish</code> gets it listed. <a href="../packages.html">Browse the packages, or list your own</a>.</p>
+            </div>
+
+            <h3 id="app-modules">Application Modules</h3>
+            <p>These come with Strada; <code>use NAME;</code> is all they need. Each file under <code>lib/</code> starts with its full reference; <code>stradadoc Validate</code>, for example, shows it.</p>
+            <table>
+                <thead>
+                    <tr><th>Module</th><th>For</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>CLI</code>, <code>Term::UI</code></td><td>Command-line programs with subcommands, <code>--help</code> and shell completion; progress bars, questions and menus on a terminal</td></tr>
+                    <tr><td><code>Validate</code></td><td>Checking forms, JSON and settings against a schema, with every error reported</td></tr>
+                    <tr><td><code>HTTP::Tiny</code>, <code>HTTP::CookieJar</code></td><td>HTTP requests: the client for new programs. Proxies, IPv6; https with <code>use IO::Socket::SSL;</code></td></tr>
+                    <tr><td><code>URI</code>, <code>URI::Escape</code></td><td>Taking web addresses apart and building them</td></tr>
+                    <tr><td><code>MIME::Lite</code>, <code>IMAP</code></td><td>Sending mail (TLS, STARTTLS) and reading it</td></tr>
+                    <tr><td><code>Net::FTP</code>, <code>SFTP</code>, <code>S3</code></td><td>Files on FTP servers (with TLS), over ssh, and on S3-compatible storage</td></tr>
+                    <tr><td><code>Net::DNS</code>, <code>Net::Ping</code></td><td>DNS lookups, and whether a host answers</td></tr>
+                    <tr><td><code>Crypto</code>, <code>JWT</code>, <code>TOTP</code>, <code>OAuth2</code></td><td>Encryption and signatures, signed tokens, one-time codes, login through a provider. <code>Crypto</code> needs OpenSSL 3</td></tr>
+                    <tr><td><code>DBI::Pool</code>, <code>Redis</code>, <code>Cache</code></td><td>Shared database connections, a Redis client, caching in memory or on Redis</td></tr>
+                    <tr><td><code>Cron</code>, <code>Jobs</code></td><td>Schedules, and background jobs kept in a database</td></tr>
+                    <tr><td><code>Parallel::Fork</code></td><td>Work spread over several CPU cores</td></tr>
+                    <tr><td><code>XLSX</code>, <code>PDF</code></td><td>Writing and reading Excel files; writing PDF files</td></tr>
+                    <tr><td><code>Archive::Zip</code>, <code>Archive::Tar</code></td><td>Zip and tar archives</td></tr>
+                    <tr><td><code>YAML</code>, <code>TOML</code>, <code>Config::Tiny</code></td><td>Configuration files</td></tr>
+                    <tr><td><code>Text::CSV</code>, <code>Text::Table</code>, <code>Text::Diff</code></td><td>CSV files, tables in plain text, patches</td></tr>
+                    <tr><td><code>File::Watch</code></td><td>Which files were created, changed or removed</td></tr>
+                    <tr><td><code>Logger</code>, <code>Metrics</code></td><td>Log files; counters, gauges and histograms for Prometheus</td></tr>
+                    <tr><td><code>Test</code>, <code>Test::Mock</code></td><td>Tests in TAP format, stand-in objects</td></tr>
+                </tbody>
+            </table>
+            <pre><code>use Validate;
+my $signup = Validate-&gt;form({
+    email =&gt; { type =&gt; "email", required =&gt; 1 },
+    age   =&gt; { type =&gt; "int", min =&gt; 18 }
+});
+my $r = $signup-&gt;check({ email =&gt; "ann\@example.com", age =&gt; "17" });
+foreach my $e (@{$r-&gt;errors()}) { say($e-&gt;{"path"} . " " . $e-&gt;{"message"}); }
+<span class="comment"># prints: age must be at least 18</span></code></pre>
 
             <h3>DBI (Database Interface)</h3>
 
@@ -574,7 +620,7 @@ make lib-dbi
 make libs</code></pre>
 
             <h3 id="perl-modules">Perl-Compatible Modules</h3>
-            <p>These modules are written in Strada, need no build step (<code>use Data::Dumper;</code>) and follow Perl's behaviour, error messages included. Each is tested compiled and in the interpreter against output from Perl 5.38; the header comment of each file lists its differences from Perl.</p>
+            <p>These modules are written in Strada, need no build step (<code>use Data::Dumper;</code>) and follow Perl's behaviour, error messages included. Nearly all are tested compiled and in the interpreter against output from Perl 5.38; the header comment of each file lists its differences from Perl.</p>
             <table>
                 <thead>
                     <tr><th>Module</th><th>Notes</th></tr>
@@ -591,8 +637,18 @@ make libs</code></pre>
                     <tr><td><code>IO::Socket</code>, <code>IO::Socket::INET</code>, <code>IO::Socket::UNIX</code></td><td>TCP and Unix stream sockets. <code>read</code> / <code>sysread</code> / <code>recv</code> take the buffer by reference (<code>$sock-&gt;read(\$buf, LEN [, OFFSET])</code>); <code>read_bytes(N)</code> / <code>read_some(N)</code> return the data</td></tr>
                     <tr><td><code>IO::Socket::INET</code> with <code>Proto =&gt; "udp"</code></td><td>UDP sockets: <code>send</code>, <code>send_to(DATA, HOST, PORT)</code>, <code>my ($data, $host, $port) = $sock-&gt;recv_from(MAXLEN)</code></td></tr>
                     <tr><td><code>IO::Select</code></td><td><code>can_read(SECONDS)</code>, <code>can_write</code>, <code>add</code>, <code>remove</code>, <code>IO::Select::select</code>, over sockets, filehandles and descriptors</td></tr>
-                    <tr><td><code>IO::Socket::SSL</code></td><td>TLS client sockets, a subset of Perl's module: <code>IO::Socket::SSL-&gt;new(PeerAddr =&gt; HOST, PeerPort =&gt; 443)</code>, then the <code>IO::Socket</code> methods. Needs OpenSSL</td></tr>
-                    <tr><td><code>Logger</code></td><td>Levelled logging (a Strada module; Perl has no core equivalent)</td></tr>
+                    <tr><td><code>IO::Socket::SSL</code></td><td>TLS client sockets, a subset of Perl's module: <code>IO::Socket::SSL-&gt;new(PeerAddr =&gt; HOST, PeerPort =&gt; 443)</code>, then the <code>IO::Socket</code> methods. <code>SSL_reuse_ctx</code> resumes the session of another connection. Needs OpenSSL</td></tr>
+                    <tr><td><code>Text::ParseWords</code>, <code>Text::Balanced</code>, <code>Text::Tabs</code>, <code>Text::Abbrev</code></td><td>Splitting and shaping text</td></tr>
+                    <tr><td><code>File::Find</code>, <code>File::Glob</code>, <code>File::stat</code>, <code>File::Compare</code>, <code>File::Slurper</code>, <code>Fcntl</code>, <code>Errno</code></td><td>More on files. <code>Fcntl</code> and <code>Errno</code> hold the values of Linux</td></tr>
+                    <tr><td><code>IPC::Open2</code>, <code>IPC::Open3</code>, <code>Sys::Hostname</code></td><td>Running other programs with their input and output connected; the host's name</td></tr>
+                    <tr><td><code>List::Util</code>, <code>List::MoreUtils</code>, <code>Hash::Util</code>, <code>Memoize</code></td><td>Lists, locked hashes, remembered results</td></tr>
+                    <tr><td><code>Digest::MD5</code>, <code>Digest::SHA</code>, <code>Digest::SHA3</code>, <code>Digest::HMAC</code>, <code>Digest::CRC</code></td><td>Checksums</td></tr>
+                    <tr><td><code>Date::Parse</code>, <code>Time::HiRes</code>, <code>Time::Duration</code></td><td>Reading dates, fractions of a second, durations as text</td></tr>
+                    <tr><td><code>Math::BigInt</code>, <code>Math::BigFloat</code>, <code>Math::Trig</code>, <code>Math::Complex</code></td><td>Numbers</td></tr>
+                    <tr><td><code>Unicode::Normalize</code>, <code>Unicode::Collate</code></td><td>Normal forms, and sorting text the way people expect</td></tr>
+                    <tr><td><code>Tie::Hash</code>, <code>Tie::Array</code>, <code>Tie::Scalar</code></td><td>Base classes for <code>tie</code></td></tr>
+                    <tr><td><code>SQL::Abstract</code></td><td>SQL from data structures</td></tr>
+                    <tr><td><code>Pod::Usage</code>, <code>Benchmark</code></td><td>Usage texts from POD, timing code</td></tr>
                 </tbody>
             </table>
 
