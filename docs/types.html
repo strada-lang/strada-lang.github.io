@@ -199,6 +199,8 @@ my int $val = flexible();    # 42</code></pre>
     <span class="comment"># ...</span>
 }</code></pre>
 
+            <p>Assigning to a constant (<code>MAX_SIZE = 5</code>, <code>MAX_SIZE++</code>) is a compile error, and the value is converted to the declared type. An <code>enum</code> belongs to the package it is declared in; another package writes <code>Pkg::Status::DONE</code> when more than one package has a <code>Status</code>.</p>
+
             <div class="info-box">
                 <strong>Zero overhead for global constants</strong>
                 Global constants with literal values compile to C <code>#define</code> macros, so there's no runtime overhead.
@@ -263,6 +265,8 @@ push(@Registry::names, "new");</code></pre>
 <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$sum</span> = <span class="sigil">$a</span> + <span class="sigil">$b</span>;
 <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$mod</span> = <span class="sigil">$a</span> % <span class="number">5</span>;     <span class="comment"># Modulo: 2</span>
 <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$pow</span> = <span class="number">2</span> ** <span class="number">10</span>;   <span class="comment"># Power: 1024</span></code></pre>
+
+            <p>A variable declared with a sized type (<code>int8</code> to <code>int64</code>, <code>uint8</code> to <code>uint64</code>, <code>size_t</code>) keeps its range as in C, by keeping the low bits: <code>my uint8 $b = 300;</code> stores 44.</p>
 
             <h2>Floating Point (num)</h2>
 
@@ -461,6 +465,15 @@ push(@Registry::names, "new");</code></pre>
                 Using <code>%hash{key}</code> is a syntax error.
             </div>
 
+            <h3 id="list-values">A list as a value</h3>
+            <p>A list written as a value spreads, as in Perl: its first item goes with the key, and the others are more keys and values. That holds for arrays and for calls that return a list:</p>
+            <pre><code>my @a = (1, 2, 3);
+my $h = { k =&gt; @a };              # { k =&gt; 1, 2 =&gt; 3 }
+my $i = { k =&gt; f() };             # f returns (1, 2, 3): the same
+my $j = { k =&gt; \@a };             # { k =&gt; [1, 2, 3] }
+my $l = { k =&gt; [f()] };           # keeps the whole list
+my $m = { k =&gt; scalar(@a) };      # { k =&gt; 3 }</code></pre>
+
             <h2>References</h2>
 
             <p>References are created with the backslash operator <code>\</code>:</p>
@@ -489,6 +502,15 @@ push(@Registry::names, "new");</code></pre>
 <span class="keyword">my</span> <span class="sigil">$list</span>;
 <span class="sigil">$list</span>->[<span class="number">2</span>] = <span class="string">"z"</span>;    <span class="comment"># $list is now an array reference with 3 elements</span>
 <span class="sigil">$u</span>->{<span class="string">"a"</span>}{<span class="string">"b"</span>} = <span class="number">2</span>;  <span class="comment"># intermediate levels are created too</span></code></pre>
+
+            <h3 id="not-a-container">Using something that is not a container</h3>
+            <p>Only <code>undef</code> turns into a container. Using a string, a number or a reference of another kind as a hash or array is an error, for reading and for storing, as under Perl's <code>use strict</code>:</p>
+            <pre><code>my $s = "abc";
+$s-&gt;{"k"} = 1;        # throws: Can't use string ("abc") as a HASH ref
+my $r = [1, 2];
+my $w = $r-&gt;{"k"};    # throws: Not a HASH reference
+my $n;
+my $x = $n-&gt;{"k"};    # undef, and $n stays undef; @{$n} is an empty list</code></pre>
 
             <h2>Type Conversion</h2>
 

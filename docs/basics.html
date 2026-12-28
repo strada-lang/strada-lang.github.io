@@ -333,7 +333,7 @@ say(scalar(@{$r}));      # 1: the same array, refilled</code></pre>
 <span class="keyword">if</span> (<span class="func">keys</span> <span class="sigil">%h</span> &gt; <span class="number">1</span>) { <span class="func">say</span>(<span class="string">"more than one"</span>); }
 <span class="keyword">my</span> <span class="sigil">$first</span> = <span class="func">shift</span> <span class="sigil">@a</span>;          <span class="comment"># 1</span>
 <span class="func">say</span>(<span class="func">exists</span> <span class="sigil">$h</span>{<span class="string">"b"</span>} ? <span class="string">"yes"</span> : <span class="string">"no"</span>);   <span class="comment"># yes</span></code></pre>
-            <p>The same applies to <code>values</code>, <code>each</code>, <code>defined</code>, <code>ref</code>, <code>lc</code>, <code>length</code> and similar functions. Nest calls with parentheses: write <code>scalar(keys %h)</code>, not <code>scalar keys %h</code>.</p>
+            <p>The same applies to <code>values</code>, <code>each</code>, <code>defined</code>, <code>ref</code>, <code>lc</code>, <code>length</code> and similar functions. They nest without parentheses too: <code>scalar keys %h</code>.</p>
 
             <h3>List Operators (No Parentheses)</h3>
             <p><code>print</code>, <code>say</code>, <code>printf</code>, <code>sprintf</code>, <code>join</code>, <code>push</code>, <code>unshift</code>, <code>splice</code>, <code>die</code>, <code>warn</code>, <code>split</code>, <code>reverse</code> and <code>open</code> take their argument list without parentheses. The list runs to the end of the statement, or to <code>or</code> / <code>and</code> or a statement modifier:</p>
@@ -343,7 +343,9 @@ say "names: $line" if $verbose;
 say STDERR "warning";             # a handle in front, as in Perl
 print $fh "to a file\n";
 die "no input" unless @names;</code></pre>
-            <p>Your own functions still need parentheses. <code>push</code> returns nothing (Perl returns the new length).</p>
+            <p>Your own functions still need parentheses. <code>push</code> and <code>unshift</code> return the new length.</p>
+            <p><code>return</code>, <code>next</code>, <code>last</code> and <code>redo</code> can stand on the right of <code>or</code> and <code>and</code>:</p>
+            <pre><code>foreach my $line (@lines) { length($line) or next; say($line); }</code></pre>
 
             <h3><code>my</code> Inside a Statement, and Perl's <code>open</code></h3>
             <p>A <code>my $x</code>, <code>my @a</code> or <code>my %h</code> written inside an expression declares the variable in the enclosing block, so it is still there after the statement (inside an <code>if</code> / <code>while</code> condition it is scoped to that statement). With it comes Perl's three-argument <code>open</code>, which stores the handle and is true on success, and a bare <code>close</code>:</p>

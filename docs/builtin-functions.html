@@ -117,12 +117,12 @@
                     <tr><td><code>math::frexp(x)</code></td><td><code>num → array</code></td><td>Mantissa and exponent: returns <code>[m, e]</code> where x = m × 2^e.</td></tr>
                     <tr><td><code>math::hypot(x, y)</code></td><td><code>num, num → num</code></td><td>sqrt(x² + y²) without overflow.</td></tr>
                     <tr><td><code>math::isfinite(x)</code></td><td><code>num → int</code></td><td>1 if x is finite, 0 otherwise.</td></tr>
-                    <tr><td><code>math::isinf(x)</code></td><td><code>num → int</code></td><td>1 if x is infinity.</td></tr>
+                    <tr><td><code>math::isinf(x)</code></td><td><code>num → int</code></td><td>1 if x is infinity or minus infinity.</td></tr>
                     <tr><td><code>math::isnan(x)</code></td><td><code>num → int</code></td><td>1 if x is NaN.</td></tr>
                     <tr><td><code>math::ldexp(x, e)</code></td><td><code>num, int → num</code></td><td>x × 2^e.</td></tr>
                     <tr><td><code>math::log(x)</code></td><td><code>num → num</code></td><td>Natural logarithm (base e).</td></tr>
                     <tr><td><code>math::log10(x)</code></td><td><code>num → num</code></td><td>Base-10 logarithm.</td></tr>
-                    <tr><td><code>math::modf(x)</code></td><td><code>num → array</code></td><td>Splits into integer and fractional parts: <code>[ipart, fpart]</code>.</td></tr>
+                    <tr><td><code>math::modf(x)</code></td><td><code>num → array</code></td><td>Splits into fractional and integer parts: <code>[fpart, ipart]</code>, as POSIX::modf.</td></tr>
                     <tr><td><code>math::pow(x, y)</code></td><td><code>num, num → num</code></td><td>x^y.</td></tr>
                     <tr><td><code>math::rand()</code></td><td><code>→ num</code></td><td>Random float in [0, 1). Seed with <code>core::srand(seed)</code>.</td></tr>
                     <tr><td><code>math::remainder(x, y)</code></td><td><code>num, num → num</code></td><td>IEEE 754 remainder.</td></tr>
@@ -455,7 +455,7 @@
                     <tr><td><code>core::localtime(epoch)</code></td><td><code>int → hash</code></td><td>Local time (in <code>$TZ</code>): sec, min, hour, mday, mon (0-11), year (since 1900), wday (0 = Sunday), yday, isdst.</td></tr>
                     <tr><td><code>core::gmtime(epoch)</code></td><td><code>int → hash</code></td><td>UTC time, same keys.</td></tr>
                     <tr><td><code>core::mktime(%parts)</code></td><td><code>hash or hashref → int</code></td><td>Inverse of localtime. Leave out isdst to let the system work out daylight saving time.</td></tr>
-                    <tr><td><code>core::strftime(fmt, %parts)</code></td><td><code>str, hash → str</code></td><td>Format time.</td></tr>
+                    <tr><td><code>core::strftime(fmt, %parts)</code></td><td><code>str, hash → str</code></td><td>Format time. A number instead of the hash is an epoch (local time).</td></tr>
                     <tr><td><code>core::ctime(epoch)</code></td><td><code>int → str</code></td><td>"Day Mon DD HH:MM:SS YYYY".</td></tr>
                     <tr><td><code>core::difftime(t2, t1)</code></td><td><code>int, int → num</code></td><td>t2 - t1 in seconds.</td></tr>
                     <tr><td><code>core::clock()</code></td><td><code>→ int</code></td><td>CPU clock ticks.</td></tr>
@@ -598,7 +598,7 @@
                     <tr><td><code>core::pack(fmt, @vals)</code></td><td><code>str, ... → str</code></td><td>Binary pack (see format codes below).</td></tr>
                     <tr><td><code>core::unpack(fmt, data)</code></td><td><code>str, str → array</code></td><td>Binary unpack (same format codes).</td></tr>
                     <tr><td><code>core::vec_get(s, off, bits)</code></td><td><code>str, int, int → int</code></td><td>Perl <code>vec()</code> rvalue: read <code>bits</code>-wide field at <code>off</code>.</td></tr>
-                    <tr><td><code>core::vec_set(s, off, bits, val)</code></td><td><code>str, int, int, int → str</code></td><td>Perl <code>vec()</code> lvalue: set field, extending <code>s</code> as needed.</td></tr>
+                    <tr><td><code>core::vec_set(s, off, bits, val)</code></td><td><code>str, int, int, int → void</code></td><td>Perl <code>vec(s, off, bits) = val</code>: sets the field in the variable <code>s</code> itself, extending it as needed.</td></tr>
                     <tr><td><code>core::ord_byte(s)</code></td><td><code>str → int</code></td><td>First byte ordinal.</td></tr>
                     <tr><td><code>core::byte_length(s)</code></td><td><code>str → int</code></td><td>Length in bytes.</td></tr>
                     <tr><td><code>core::byte_substr(s, off, len)</code></td><td><code>str, int, int → str</code></td><td>Byte-offset substring.</td></tr>
@@ -620,22 +620,25 @@
             </table>
 
             <h4><code>pack</code> / <code>unpack</code> format codes</h4>
-            <p>A count suffix (<code>N</code>) or <code>*</code> (consume all remaining) follows each code. Endianness modifiers <code>&lt;</code> (little) and <code>&gt;</code> (big) apply to the native-width integer codes.</p>
+            <p>The template follows Perl's rules (<code>perldoc -f pack</code>). A count follows a code: a number, <code>*</code> (all that remains), <code>[N]</code>, or <code>[TEMPLATE]</code> for the size of what the template describes (<code>x[N]</code> skips four bytes). White space, commas and <code># comments</code> between items are skipped. <code>&lt;</code> (little) and <code>&gt;</code> (big) set the byte order of <code>s S i I l L q Q j J f F d D</code> and of a whole group; <code>!</code> after <code>l L</code> means a C <code>long</code> (8 bytes), after <code>n N v V</code> a signed value, after <code>x X</code> alignment.</p>
+            <p><code>(...)</code> groups items and takes a count. <code>LENGTH/ITEM</code> (<code>n/a*</code>, <code>w/a</code>, <code>C/(a n)</code>) packs the length of ITEM in front of it and reads it back.</p>
+            <p>A mistake in a template is an error with Perl's message (<code>Invalid type 'y' in pack</code>, <code>No group ending character ')' found in template</code>, <code>Count after length/code in unpack</code>), and so is a position outside the data (<code>'x' outside of string in unpack</code>). Infinity and NaN cannot be packed as integers.</p>
             <table>
                 <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
                 <tbody>
                     <tr><td><code>c</code> / <code>C</code></td><td>Signed / unsigned 8-bit char.</td></tr>
                     <tr><td><code>s</code> / <code>S</code></td><td>Signed / unsigned 16-bit, native endian.</td></tr>
-                    <tr><td><code>l</code> / <code>L</code></td><td>Signed / unsigned 32-bit, native endian.</td></tr>
+                    <tr><td><code>l</code> / <code>L</code></td><td>Signed / unsigned 32-bit, native endian; <code>l!</code> / <code>L!</code> 64-bit.</td></tr>
                     <tr><td><code>i</code> / <code>I</code></td><td>Signed / unsigned <code>int</code>, native endian.</td></tr>
-                    <tr><td><code>q</code> / <code>Q</code></td><td>Signed / unsigned 64-bit, native endian.</td></tr>
+                    <tr><td><code>q</code> / <code>Q</code>, <code>j</code> / <code>J</code></td><td>Signed / unsigned 64-bit, native endian.</td></tr>
                     <tr><td><code>n</code> / <code>N</code></td><td>Unsigned 16- / 32-bit, <strong>big-endian</strong> (network order).</td></tr>
                     <tr><td><code>v</code> / <code>V</code></td><td>Unsigned 16- / 32-bit, <strong>little-endian</strong>.</td></tr>
-                    <tr><td><code>f</code> / <code>d</code></td><td>Single- / double-precision float, native.</td></tr>
-                    <tr><td><code>a</code> / <code>A</code> / <code>Z</code></td><td>String: NUL-padded / space-padded / NUL-terminated.</td></tr>
+                    <tr><td><code>f</code> / <code>d</code> / <code>D</code></td><td>Single, double, long double, native (<code>F</code> is <code>d</code>).</td></tr>
+                    <tr><td><code>a</code> / <code>A</code> / <code>Z</code></td><td>String: NUL-padded / space-padded / NUL-terminated. <code>unpack("Z*")</code> stops after the first NUL.</td></tr>
                     <tr><td><code>H</code> / <code>h</code></td><td>Hex string, high / low nibble first.</td></tr>
                     <tr><td><code>B</code> / <code>b</code></td><td>Bit string, high / low bit first.</td></tr>
-                    <tr><td><code>x</code> / <code>X</code></td><td>Insert a NUL byte / back up one byte.</td></tr>
+                    <tr><td><code>x</code> / <code>X</code></td><td>A NUL byte (<code>unpack</code>: skip a byte) / back up one byte.</td></tr>
+                    <tr><td><code>@</code> / <code>.</code></td><td>Go to a position counted from the start of the innermost group; <code>.</code> takes it from an argument (<code>unpack</code>: returns it).</td></tr>
                     <tr><td><code>w</code></td><td>BER-compressed integer (7-bit groups, MSB continuation).</td></tr>
                     <tr><td><code>u</code></td><td>uuencoded string (45-byte lines).</td></tr>
                     <tr><td><code>U</code></td><td>Unicode codepoint → UTF-8 bytes (sets the UTF-8 flag).</td></tr>

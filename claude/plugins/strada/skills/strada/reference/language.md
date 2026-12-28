@@ -73,7 +73,7 @@ my hash %config = ("port" => 8080, "host" => "localhost");
 our int $GLOBAL_COUNTER = 0;
 ```
 
-`local $var = expr;` does dynamic scoping on an `our` variable — the old value is restored at the end of the enclosing block (function body, bare `{ }`, `if`/`elsif`/`else` or loop block; a `local` directly inside a `try` block lasts until the function returns). `local($var) = ...` with parens is not accepted.
+`local $var = expr;` does dynamic scoping on an `our` variable — the old value is restored at the end of the enclosing block (function body, bare `{ }`, `if`/`elsif`/`else` or loop block; a `local` directly inside a `try` block lasts until the function returns). `local($var) = ...` with parens is not accepted. `local @list = LIST;` and `local %opts = LIST;` work the same way (a new container; empty without `= LIST`), and `EXPR` may use the old value (`local $path = $path . "/x";`).
 
 ### Primitive types
 
@@ -86,7 +86,7 @@ our int $GLOBAL_COUNTER = 0;
 | `void` | No return value (functions only) |
 | `dynamic` | Context-sensitive return (see below) |
 
-Composite: `array`, `hash`. C-interop: `int8`, `int16`, `uint8`/`byte`, `uint16`, `uint32`, `uint64`, `size_t`, `char`, `float`, `double`.
+Composite: `array`, `hash`. C-interop: `int8`, `int16`, `uint8`/`byte`, `uint16`, `uint32`, `uint64`, `size_t`, `char`, `float`, `double`. A scalar declared with a sized integer type wraps like C (`my uint8 $b = 300;` is 44); array and hash elements do not.
 
 The `dynamic` return type lets a function react to whether its result is being assigned to a scalar, array, or hash — call `core::wantarray()`, `core::wantscalar()`, or `core::wanthash()` from inside.
 
@@ -161,7 +161,13 @@ my scalar $keep = [three()];        # keep the list in a scalar
 my array @e = nothing();            # empty
 my array @u = undef1();             # 1 element (undef)
 my ($first, $second) = (three())[0, 1];   # a list slice
+my array @none = (nothing())[0];    # empty: a slice of an empty list is empty
 ```
+
+`return %h;` gives the pairs to a list or a hash (`my %c = f();`) and the
+number of keys where one value is wanted. A function declared `hash` gives
+the hash itself there: `func f() hash { ... return %h; }` with
+`my $r = f(); $r->{"k"}`. In any other function return `\%h`.
 
 A call is in list context as an item of a list, in `push`/`join`/`sprintf`/
 `say`, inside `[...]` and `{ ... }`, when assigned to an array or hash, in
@@ -271,7 +277,7 @@ mismatches into compile errors instead, from that line to the end of the file:
 ```strada
 use strict "types";
 
-func total(array<int> @prices, num $tax) num {
+func total(num $tax, array<int> @prices) num {
     my int $sum = 0;
     foreach my int $p (@prices) { $sum += $p; }
     return $sum * (1 + $tax);
@@ -285,8 +291,8 @@ func main() int {
     push(@list, "forty");             # error: storing a str value in '@list' (declared array<int>)
     $age{"bob"} = "old";              # error
     my int $half = $list[0] / 2;      # error: `/` gives a num; write int($list[0] / 2)
-    say(total(@list, $in));           # error: argument 2 expected num, got str
-    say(total(@list, $in + 0));       # fine: explicit conversion
+    say(total($in, @list));           # error: argument 1 expected num, got str
+    say(total($in + 0, @list));       # fine: explicit conversion
     return 0;
 }
 ```
@@ -429,7 +435,16 @@ my int $port = $cfg{"port"} // 8080;   # 0 stays as 0; only undef → default
 
 ### Bitwise
 
-`&`, `|`, `^`, `~`, `<<`, `>>` — operate on integer values.
+`&`, `|`, `^`, `~`, `<<`, `>>`, and `&=`, `|=`, `^=`, `<<=`, `>>=`.
+
+Without a declared type a value has 64 *unsigned* bits here, as in Perl:
+`~0` is 18446744073709551615, `-1 >> 60` is 15, and a negative number is
+its two's complement. When every operand is declared `int` (a variable, a
+function's result, arithmetic on those) the result is a signed 64-bit
+integer and `>>` keeps the sign: `my int $i = -8; $i >> 1` is -4. Storing
+an unsigned result in an `int` keeps its bits (`my int $m = ~0;` is -1). A
+shift by 64 or more gives 0.
+Mask to the width you want: `~$x & 0xFFFFFFFF`.
 
 ### How an expression is evaluated
 
@@ -616,6 +631,8 @@ func first { my $x = shift; return $x; }
 
 ```strada
 private func helper(int $x) int { return $x * 2; }
+# as a method: callable by a name in a variable ($o->$name()) only from its own
+# package or one related by inheritance; $o->can("helper") is 0 elsewhere
 ```
 
 Private functions are `static` in C and not exported from a module.
@@ -837,6 +854,7 @@ my hash %lookup = map { $_ => 1; } @keys;
 ```strada
 my ($a, $b, $c) = @arr;
 my (int $x, str $y) = @mixed;
+my ($r, $s) = @{$aref};         # a reference is one value: unpack it with @{...}
 ```
 
 ### Pre-allocation (perf)
@@ -919,6 +937,7 @@ my scalar $href = \%h;
 # Anonymous constructors
 my scalar $anon_arr  = [10, 20, 30];        # arrayref
 my scalar $anon_hash = {name => "Alice"};   # hashref
+my scalar $with_list = {k => \@arr};         # {k => @arr} spreads: k => 1, 2 => 3 (Perl)
 
 # Dereferencing
 $$sref;                          # 10
@@ -990,6 +1009,11 @@ Match modifiers:
 $str =~ s/old/new/;                  # first match
 $str =~ s/old/new/g;                 # all matches
 $str =~ s/(\d+)/uc($1)/eg;           # /e: replacement is Strada code
+$path =~ s|/usr/|/opt/|;             # other delimiters after =~: | , ! # and brackets
+$str =~ tr{a-z}{A-Z};                # tr and y take them too
+my @f = split(m{/}, $path);          # m{...} and m!...! start a pattern anywhere
+(my $copy = $str) =~ s/a/b/;         # changes $copy, leaves $str
+$str =~ s{old}{new}g;                # s{..}{..}, s(..)(..); also m|..|, m{..}, m,..,
 ```
 
 ### Transliteration
@@ -1063,7 +1087,7 @@ value is wanted and the elements in a list, as in Perl.
 
 ### Default-target matching
 
-A bare `/PATTERN/` (or `m/PATTERN/`) used as a condition matches against `$_`. Write it directly after the opening `(` — `if (/a/)`, `!(/a/)`, `(/a/) && (/b/)`; after `!`, `&&`, `||` or a statement-modifier `if` without parentheses the `/` does not start a regex:
+A bare `/PATTERN/` (or `m/PATTERN/`) used as a condition matches against `$_`, also after `!`, `&&`, `||`, `and`, `or`, `not` and a statement modifier. A constant pattern that does not compile (`/(a/`) is a compile error:
 
 ```strada
 foreach (@lines) {
@@ -1075,7 +1099,7 @@ Variables interpolate in patterns, including `s///` patterns, as `$name` or `${n
 
 ### PCRE2 features available
 
-`*?`, `+?` (non-greedy), `\b` (word boundary), `(?:...)` (non-capturing), `(?=...)` (lookahead), `(?!...)` (negative lookahead), `(?<=...)` (lookbehind), `(?P<name>...)` (named captures), backreferences `$1`-`$9` in replacement strings.
+`*?`, `+?` (non-greedy), `\b` (word boundary), `(?:...)` (non-capturing), `(?=...)` (lookahead), `(?!...)` (negative lookahead), `(?<=...)` (lookbehind), `(?P<name>...)` (named captures), backreferences `$1`, `$2`, ... in replacement strings.
 
 ---
 
@@ -1254,7 +1278,7 @@ func AUTOLOAD(scalar $self, str $method, scalar ...@args) scalar {
 $obj->isa("ClassName");                # is $obj this class or a subclass?
 $obj->can("method_name");              # does it have this method?
 
-func DESTROY(scalar $self) void { ... }   # called when refcount hits 0
+func DESTROY(scalar $self) void { ... }   # called when refcount hits 0; a temporary's at the end of its statement
 ```
 
 ---
@@ -1667,6 +1691,46 @@ use Logger;                               # a Strada module, not a Perl one
   unquoted attributes, named entities); the nodes are XML's, so
   `$doc->select("a[href]")`, `->attr("href")`, `->text()` work;
   `HTML::to_html($node)`, `HTML::trim_text($s)`, `HTML::unescape($s)`.
+- **HTTP::Tiny** is the HTTP client for new programs: `HTTP::Tiny->new(timeout
+  => 20)->get($url)` gives `{ success, status, reason, content, headers }`.
+  https needs `use IO::Socket::SSL;`; proxies are options (`proxy`,
+  `http_proxy`, `https_proxy`, `no_proxy`), never the environment.
+- **MIME::Lite** sends mail (`send("smtp", HOST, SSL => 1)` or `SSL =>
+  "starttls"`, with `AuthUser` / `AuthPass`); **IMAP** reads it: `my $m =
+  $imap->message($uid)`, then `subject`, `text`, `attachments`.
+- **S3**: `S3->new(AccessKey, SecretKey, Region [, Endpoint])`, `put(BUCKET,
+  KEY, DATA)`, `get(...)->{"content"}`, `put_file`, `get_file`, `list`,
+  `presign`. **SFTP**: `SFTP->new(Host, User)`, `put`, `get`, `ls` (runs
+  `ssh`: keys or an agent, no passwords).
+- **Crypto** (OpenSSL 3): `Crypto::new_key()`, `encrypt($key, $text)`,
+  `decrypt($key, $box)`, `random_token()`, `equal($a, $b)`, `sign` /
+  `verify`. **JWT**: `JWT::encode(\%claims, alg => "HS256", secret => $s,
+  expires_in => 3600)`, `JWT::decode($token, alg => "HS256", secret => $s)`
+  (throws). **TOTP**: `TOTP::secret()`, `TOTP::uri(...)`, `TOTP::verify($secret,
+  $typed, after => $last)`. **OAuth2**: login with an OpenID Connect provider.
+- **Redis** (`Redis->new(server => "HOST:PORT")`, one method per command),
+  **DBI::Pool** (`$pool->with(func ($db) {...})`), **Cache**
+  (`get_or_set(KEY, TTL, FUNC)`; `Cache::Redis` has the same calls),
+  **Cron** (`Cron->new("*/15 * * * *")->next(core::time())`), **Jobs**
+  (background jobs in a database: `enqueue`, `on`, `schedule`, `work`).
+- **CLI**: `CLI->new(name, version, about, options => [{ name, short, type,
+  default, help }], args, commands => [{ name, run => func ($r) {
+  $r->get("NAME") } }])->run()` gives parsing, `--help`, completion and the
+  exit status. **Term::UI**: `Term::UI->new()`, then `ask`, `confirm`,
+  `password`, `choose`, `progress(total => N)` (`add`, `finish`).
+- **Validate**: `Validate->new(SCHEMA)->check(DATA)` for JSON,
+  `Validate->form(FIELDS)->check(\%params)` for forms (converts text); then
+  `ok`, `value`, `errors` (path, code, message). **Metrics**: `counter`,
+  `gauge`, `histogram` with `labels`, `$m->handler()` for `/metrics`.
+- **File::Watch** reports created, changed and removed files; **Net::FTP** is
+  Perl's.
+- **XLSX** writes and reads spreadsheets, **PDF** writes PDF files,
+  **Text::Diff** makes and applies patches, **YAML** and **TOML** read and
+  write configuration (`YAML::LoadFile`, `YAML::Load`, `YAML::Dump`).
+- **Test** prints TAP (`ok`, `is`, `is_deeply`, `throws`, `subtest`,
+  `done_testing`); **Test::Mock** makes stand-in objects that record calls.
+  The comment block at the top of each file is the full reference; `stradadoc
+  Module` shows it.
 - **Logger**: `Logger->new(name => "app", level => "info", file => PATH)`,
   then `$log->info("x=%d", $x)`, `debug`, `warn`, `error`, `fatal`,
   `is_debug()`; destinations `file`, `to => "stderr"|"stdout"`, `handle`,
@@ -1899,6 +1963,16 @@ enum Status { PENDING = 0, ACTIVE = 10, DONE = 20 }
 my int $s = Status::ACTIVE;
 ```
 
+A constant cannot be assigned (`MAX_SIZE = 5`, `MAX_SIZE++` are compile
+errors), and its value is converted to the declared type (`const int A = "12abc"`
+is 12). `Pkg::NAME` names another package's constant.
+
+An enum belongs to the package it is declared in. `Status::DONE` means the
+current package's enum `Status`, else the only other one of that name; when
+several packages have one, write `Pkg::Status::DONE`. An unknown member and a
+member named twice are compile errors. Native structs belong to their package
+in the same way.
+
 ---
 
 ## `tie` / `untie` / `tied`
@@ -1984,6 +2058,10 @@ For Moose-style `rw` setters to support chaining you'd write a custom setter tha
 - **`bless` returns the same ref.** `return bless(\%self, "Pkg");` is the idiom — don't try to use the return value as a different reference.
 - **Strings are not arrays.** Use `substr`, `length`, `index` rather than indexing characters with `$s[0]`. `$s[0]` would treat `$s` as an array.
 - **`scalar(keys(%h))` for size.** Just `keys %h` in scalar context gives the count, but the explicit form is clearer and the compiler optimizes it to a single hash-size call.
+- **`{ k => f() }` takes the whole list `f` returns.** `f` returning `(1, 2, 3)` gives `{ k => 1, 2 => 3 }`, and a bare `return;` shifts the pairs after it. Write `scalar(f())` or `[f()]`, or return a reference.
+- **Reading `$s->{k}` or `$s->[i]` from a string or a number throws** (`Can't use string ("abc") as a HASH ref`); from undef it is undef.
+- **`foreach $x (...)` over an existing `$x` restores it.** After the loop `$x` has its old value (Perl). Copy the element into another variable to keep the last one.
+- **`push` and `unshift` return the new length**, so `my $n = push(@a, 1);` is a count.
 - **Empty `@{$ref}` is `undef`-able.** If `$ref` is undef, `@{$ref}` is an empty list (autoviv'd in lvalue context, empty otherwise).
 - **`split` regex:** the first arg is a regex pattern; metacharacters need escaping. `split(/,/, $csv)` — yes; `split(/./, $s)` matches *any* character — usually you want `split(/\./, $s)`. Perl rules apply: trailing empty fields are dropped (`split(",", "a,b,,")` → 2 fields; empty input → empty list), `" "` is awk mode, and a negative limit keeps trailing empties.
 - **`"\xc3"` is a character, not a byte.** In a string literal `\xHH` is the code point U+00HH (two bytes of UTF-8 for 0x80-0xFF). Build binary data (protocol frames, sockets, files) with `core::byte(n)` / `core::pack`, not `"\x.."` or `chr()`.

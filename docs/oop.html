@@ -473,6 +473,7 @@
                     <li><strong>Stringify:</strong> <code>func to_str(scalar $self) str</code></li>
                 </ul>
                 <p>The <code>$reversed</code> parameter is <code>1</code> when <code>$self</code> was the <em>right</em> operand (important for non-commutative operators like <code>-</code> and <code>/</code>).</p>
+                <p><strong>An operator the class does not define:</strong> when the class has <code>""</code>, <code>0+</code> or <code>bool</code>, the operator works on that value. A class with none of these throws <code>Operation "*": no method found, ...</code>, as in Perl, unless it says <code>"fallback" =&gt; 1</code>. <code>$x += $y</code> uses <code>"+"</code>.</p>
                 <p><strong>Zero overhead:</strong> If no <code>use overload</code> appears in the program, the generated C code is identical to code without overloading &mdash; no dispatch checks, no function calls, no extra branches.</p>
             </div>
 
