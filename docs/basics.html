@@ -68,6 +68,21 @@
             <h1>Language <span>Basics</span></h1>
             <p class="subtitle">Core syntax and fundamental concepts of Strada.</p>
 
+            <h2>File Names</h2>
+
+            <table>
+                <thead>
+                    <tr><th>File</th><th>What it is</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>name.sa</code></td><td>A program</td></tr>
+                    <tr><td><code>Name.sm</code></td><td>A module</td></tr>
+                    <tr><td><code>name.strada</code></td><td>Either one</td></tr>
+                </tbody>
+            </table>
+
+            <p>The compiler treats all three the same; the short names only say what a file is for. <code>strada hello.sa</code> builds <code>hello</code>. <code>use Foo;</code> finds <code>Foo.strada</code> or <code>Foo.sm</code>, never <code>Foo.sa</code>. Having both <code>Foo.strada</code> and <code>Foo.sm</code> in one directory is an error.</p>
+
             <h2>Program Structure</h2>
 
             <p>A Strada program consists of function definitions. Execution begins at the <code>main</code> function:</p>
