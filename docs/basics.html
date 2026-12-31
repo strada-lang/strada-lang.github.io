@@ -547,6 +547,8 @@ EOT</code></pre>
     <span class="func">say</span>(<span class="sigil">$_</span>);
 }</code></pre>
 
+            <p>Unlike Perl, <code>&lt;$fh&gt;</code> removes the newline: <code>chomp</code> is not needed, and a line is written back with <code>say</code>. To keep the line ends as Perl does, <code>use P5;</code> and call <code>P5::line($fh)</code> or <code>P5::lines($fh)</code>.</p>
+
             <h3>Print/Say to Filehandle</h3>
 
             <p>Write to files or sockets using say/print with a filehandle as the first argument:</p>

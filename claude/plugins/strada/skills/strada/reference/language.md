@@ -73,7 +73,7 @@ my hash %config = ("port" => 8080, "host" => "localhost");
 our int $GLOBAL_COUNTER = 0;
 ```
 
-`local $var = expr;` does dynamic scoping on an `our` variable — the old value is restored at the end of the enclosing block (function body, bare `{ }`, `if`/`elsif`/`else` or loop block; a `local` directly inside a `try` block lasts until the function returns). `local($var) = ...` with parens is not accepted. `local @list = LIST;` and `local %opts = LIST;` work the same way (a new container; empty without `= LIST`), and `EXPR` may use the old value (`local $path = $path . "/x";`).
+`local $var = expr;` does dynamic scoping on an `our` variable — the old value is restored at the end of the enclosing block (function body, bare `{ }`, `if`/`elsif`/`else` or loop block; `try` block). An element can be localized too, of any array or hash, also through a reference: `local $h{"k"} = v;`, `local $a[1] = v;`, `local $r->{"a"}{"b"} = v;`. `local @list = LIST;` and `local %opts = LIST;` work the same way (a new container; empty without `= LIST`), and `EXPR` may use the old value (`local $path = $path . "/x";`).
 
 ### Primitive types
 
@@ -488,6 +488,10 @@ These follow Perl, and are the same compiled and under `strada-interp`.
   `%h = $ref`, `my %h = $obj->config()`, `my %h = $r // {}`). Changing
   `%h` does not change the caller's hash; write `$ref->{"k"} = ...` for
   that.
+- **`$_` in a loop is the element**, also for the functions the loop calls:
+  `foreach (@a) { trim_it(); }` changes `@a` when `trim_it` assigns `$_`. A
+  function that uses `$_` for itself (`while (<$fh>)`, `$_ = ...`) must say
+  `local $_;` first, or it overwrites its caller's element.
 - **`\$a[0]` and `\$h{"k"}` alias the element**: assigning to the element
   afterwards is visible through the reference, and a store through the
   reference changes the element. After `shift` / `splice` the reference
@@ -523,8 +527,9 @@ while ($cond) { ... }
 until ($cond) { ... }
 for (my int $i = 0; $i < 10; $i = $i + 1) { ... }
 foreach my scalar $item (@arr) { ... }
-foreach (@arr) { say($_); }       # $_ is the implicit element
+foreach (@arr) { say($_); }       # $_ is the implicit element; for (@arr) is the same
 do { ... } while ($cond);
+do { ... } if $cond;            # also unless, for LIST, or ...
 ```
 
 `elsif` and `else if` are interchangeable.
@@ -554,7 +559,7 @@ print($_) for @arr;              # $_ is each element; foreach works too
 
 The modifiers are `if`, `unless`, `while`, `until`, `for`, `foreach`. `throw EXPR if COND;` and `die(...) unless COND;` both work.
 
-A condition of `if`/`unless`/`elsif`/`while`/`until` may declare a variable with `my` anywhere inside it, scoped to that statement: `while (defined(my str $line = <$fh>)) { ... }`, `if ((my $n = f()) > 0) { ... }`. `my @a` and `my %h` work there too: `while (my @row = next_row()) { ... }` runs while the list is non-empty. A `my` inside any other statement's expression declares the variable in the enclosing block.
+A condition of `if`/`unless`/`elsif`/`while`/`until` may declare a variable with `my` anywhere inside it, scoped to that statement: `while (defined(my str $line = <$fh>)) { ... }`, `if ((my $n = f()) > 0) { ... }`. `my @a` and `my %h` work there too: `while (my @row = next_row()) { ... }` runs while the list is non-empty, and `if (my ($k, $v) = $s =~ /(\w+)=(\w+)/) { ... }` declares several (also `for (my ($i, $j) = (0, 9); $i < $j; $i++, $j--)`). Such a variable is a new one for each round of a loop, so `push(@rows, \@row)` and closures keep their own. A loop condition that only reads a line (`while ($line = <$fh>)`, with or without `my`) tests `defined`, so an empty line or `0` does not end the loop. A `my` inside any other statement's expression declares the variable in the enclosing block.
 
 ---
 
@@ -990,11 +995,16 @@ Strada uses **PCRE2**.
 ```strada
 if ($text =~ /(\w+)\s+(\d+)/) {
     say($1);                    # first capture group
+    say($&);                    # the whole match
     say($2);                    # second capture group
     my array @caps = captures();
     my hash %nc = named_captures();
 }
 ```
+
+A function's matches are its own, as in Perl: when it returns, or an exception
+leaves it, its caller has the captures it had before the call. Return what the
+caller needs (`return $1;`).
 
 Match modifiers:
 - `i` — case insensitive
@@ -1055,6 +1065,10 @@ Changing a variable that holds one (`.=`, `x=`, a `s///` that matches, a
 that removes nothing, a `s///` that does not match and the counting form
 `tr/a//` leave it a regex object (as Perl).
 
+A match that needs more than 10 million backtracking steps (a repeat inside a
+repeat, `(a+)+`) throws "Regular expression gave up: ..."; write the pattern
+without the inner repeat.
+
 ### Perl forms (2026-12)
 
 ```strada
@@ -1062,7 +1076,10 @@ push @list, $x;                          # list operators without parentheses:
 say "total: ", $n;                       # print say printf sprintf join push
 my str $csv = join ",", @fields;         # unshift splice die warn split reverse
 die "cannot continue\n" unless $ok;
-say $fh "to a handle";  print STDERR "to stderr\n";
+say $fh "to a handle";  print STDERR join(", ", @fields), "\n";
+print $fh <<EOT;                         # a heredoc to a handle
+text
+EOT
 
 open(my $fh, "<", $path) or die "cannot open\n";   # Perl's open: sets $fh,
 my str $line = <$fh>;                               # true when it opened
@@ -1173,7 +1190,7 @@ If you write your own `new`, the auto-generated one is suppressed.
 ### Method modifiers
 
 ```strada
-before "method" func(scalar $self, ...) { ... }
+before "method" func(scalar $self, ...) { ... }   # or: before "method" func { my $self = shift; ... }
 after  "method" func(scalar $self, ...) { ... }
 around "method" func(scalar $orig, scalar $self, ...) { ... }
 ```
@@ -1260,7 +1277,7 @@ use overload
     "fallback" => 1;
 ```
 
-Supported operators: `+`, `-`, `*`, `/`, `%`, `**`, `.`, `""`, `==`, `!=`, `<`, `>`, `<=`, `>=`, `<=>`, `eq`, `ne`, `cmp`, `neg`, `!`, `~`, `bool`. Zero overhead when not used.
+Supported operators: `+`, `-`, `*`, `/`, `%`, `**`, `.`, `""`, `==`, `!=`, `<`, `>`, `<=`, `>=`, `<=>`, `eq`, `ne`, `cmp`, `neg`, `!`, `~`, `bool`. Zero overhead when not used. `""`, `0+` and `bool` stand in for each other (Perl): with only `0+`, that number is the object's text; without `bool`, the object is true or false by its `0+` or `""`.
 
 ### `AUTOLOAD`
 
@@ -1308,6 +1325,7 @@ Uncaught exceptions print a stack trace and exit (disable trace tracking with th
 ```strada
 my scalar $info = core::caller();        # immediate caller
 say($info->{"function"});
+say($info->{"package"});             # the package it is written in
 say($info->{"file"});
 say($info->{"line"});
 my scalar $up = core::caller(1);          # caller's caller
@@ -1323,10 +1341,11 @@ File handles are reference-counted scalars; auto-closed on scope exit. Modes: `"
 
 ```strada
 my scalar $fh = core::open("file.txt", "r");
-while (defined(my $line = <$fh>)) {      # diamond op strips newline; undef at EOF
+while (defined(my $line = <$fh>)) {      # removes the newline (Perl keeps it); undef at EOF
     say($line);
 }
 core::close($fh);    # explicit close optional — also auto on scope exit
+# Perl's line reads, newline kept: use P5; P5::line($fh), P5::lines($fh)
 
 # Create a file with chosen permissions: a raw descriptor, mode "w", "a",
 # "rw" or "wx" ("wx" fails if the path exists). Without the third argument

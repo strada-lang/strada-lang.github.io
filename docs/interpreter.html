@@ -298,7 +298,7 @@ Strada::Interpreter::<span class="func">reset</span>();</code></pre>
                     <tr>
                         <td>Bytecode VM</td>
                         <td><code>interpreter/vm.c</code></td>
-                        <td>Bytecode dispatch loop, with JIT compilation for <code>__C__</code> blocks</td>
+                        <td>Bytecode loop; functions and loops that run often become machine code (x86-64, and 64-bit ARM on Linux). <code>__C__</code> blocks are compiled with a C compiler</td>
                     </tr>
                     <tr>
                         <td>Session manager</td>

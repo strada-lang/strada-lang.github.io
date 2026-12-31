@@ -291,7 +291,7 @@ Use `core::` in user code. `sys::` is a legacy alias (the compiler normalizes
 | `core::write_fd(fd, data)` | `int, str → int` | write(2). |
 | `core::fsync(fd)` | `int → int` | fsync(2); 0 on success, -1 on failure. |
 | `core::fdatasync(fd)` | `int → int` | fdatasync(2); falls back to fsync on macOS. |
-| `core::seek(fh, offset, whence)` | `scalar, int, int → int` | fseek; whence ∈ {SEEK_SET=0, SEEK_CUR=1, SEEK_END=2}. |
+| `core::seek(fh, offset, whence)` | `scalar, int, int → int` | fseek; whence ∈ {SEEK_SET=0, SEEK_CUR=1, SEEK_END=2}. 1 when it worked, 0 when not, -1 for a closed handle. |
 | `core::tell(fh)` | `scalar → int` | ftell(3). |
 | `core::eof(fh)` | `scalar → int` | 1 at end of file, empty string (false) otherwise. |
 | `core::flush(fh)` | `scalar → int` | fflush(3). |
@@ -426,6 +426,7 @@ Use `core::` in user code. `sys::` is a legacy alias (the compiler normalizes
 | `core::udp_recvfrom(sock, max)` | `scalar, int → hash` | The next datagram as a hash reference: `data`, `ip` (the sender's address) and `port`. |
 | `core::gethostname()` | `→ str` | gethostname(3). |
 | `core::uname()` | `→ hash` | uname(2): `sysname`, `nodename`, `release`, `version`, `machine`. |
+| `core::refaddr(ref)` | `scalar → int` | The address of what `ref` refers to (the number in its text), without calling an object's own `""` or `0+`. undef for a value that is not a reference. |
 | `core::nproc()` | `→ int` | Processors this process may run on (at least 1). |
 | `core::gil_info()` | `→ hash` | Thread lock settings of this program: `enabled` (0 when built with `--no-gil`), `active` (1 once a thread has started and the lock is running), `interval_us` (handover interval). |
 | `core::getservbyname(name, proto)` | `str, str → int` | Port number of a service (`"https"`, `"tcp"` → 443); `proto` may be undef. undef when unknown. |
@@ -532,7 +533,7 @@ Use `core::` in user code. `sys::` is a legacy alias (the compiler normalizes
 | `core::random_bytes_hex(n)` | `int → str` | Random bytes as hex (2n characters), up to 1048576 bytes; more is an error. |
 | `core::uuid()` | `→ str` | Random (version 4) UUID, lower-case. |
 | `core::crc32(data)` | `str → int` | CRC-32 of the bytes (the zlib/PNG polynomial), 0 to 4294967295. |
-| `core::strerror(errno)` | `int → str` | Errno → message. |
+| `core::strerror(errno)` | `int → str` | Errno → message, "" for 0. `$!` is `core::strerror(core::errno())`, and errno itself where a number is wanted. |
 | `core::strtod(s)` | `str → array` | strtod(3); returns `[value, chars_consumed]`. |
 | `core::strtol(s, base)` | `str, int → array` | strtol(3); returns `[value, chars_consumed]`. |
 | `core::atof(s)` | `str → num` | atof(3). |
@@ -574,9 +575,9 @@ A mistake in a template is an error with Perl's message (`Invalid type 'y' in pa
 | Function | Signature | Description |
 |---|---|---|
 | `core::errno()` | `→ int` | Current errno. |
-| `core::caller(level)` | `int → hash` | Returns hash with function/file/line (undef if there is no such frame). level=0 is immediate caller. |
+| `core::caller(level)` | `int → hash` | Returns hash with function/package/file/line (undef if there is no such frame). level=0 is immediate caller. |
 | `core::stack_trace()` | `→ str` | Format current call stack. |
-| `core::wantarray()` | `→ int` | 1 in array context, 0 otherwise. |
+| `core::wantarray()` | `→ int` | 1 when the caller wants a list, 0 when it wants one value, undef when the call is a statement of its own. |
 | `core::wanthash()` | `→ int` | 1 if caller expects a hash. |
 | `core::wantscalar()` | `→ int` | 1 in scalar context. |
 | `core::set_recursion_limit(n)` | `int → int` | Set max sub recursion depth. |
@@ -730,6 +731,7 @@ working as legacy aliases, but new code should use the qualified forms:
 | `re::capture(s, pat)` | `capture` | Match and return capture-group array. |
 | `re::captures()` | `captures` | Capture groups of the last match. |
 | `re::named_captures()` | `named_captures` | Named groups of the last match. |
+| `core::pass_captures()` | | A function's matches are its own; this hands its last one to its caller, who then sees `$1`, `$&` and `captures()` of it. For library functions that match for somebody else. |
 | `str::replace(s, from, to)` | `str_replace`, `replace_all` | **Literal** (non-regex) replace, all occurrences. |
 | `str::replace_first(s, from, to)` | `str_replace_first` | Literal replace, first occurrence only. |
 | `sb::new()` | `sb_new` | StringBuilder constructor. |
@@ -779,7 +781,7 @@ for binary data.
 | `chomp(var)` | Remove trailing newline; mutates in place. |
 | `chop(var)` | Remove last character; mutates in place. |
 | `chr(n)` | Codepoint → string. 0-127 = single byte, ≥128 = UTF-8 multi-byte (use `core::byte(n)` for a raw byte). |
-| `ord(s)` | First-character codepoint. |
+| `ord(s)` | First-character codepoint (a byte string: its first byte). |
 | `reverse(s)` or `reverse(@arr)` | Scalar context (`my $r = reverse(...)`, `.`, `eq`, `length(...)`): the arguments joined, then the string reversed (codepoint-aware). List context (`say`, call arguments, `my @a = ...`): the list reversed; a single string, object or reference is a one-element list (write `reverse(@{$ref})`). `return reverse(...)` follows the caller, so declare a function that reverses text `str`. |
 | `substr(s, off [, len [, repl]])` | Substring extract (3-arg, codepoint offsets) or replace (4-arg lvalue). |
 | `index(s, needle [, off])` | First codepoint position of needle. |
@@ -820,7 +822,6 @@ for binary data.
 | `shift(@arr)` | Remove and return first element. |
 | `unshift(@arr, ...)` | Prepend; returns the new length. |
 | `splice(@arr, off [, len [, @repl]])` | In-place edit; returns removed. |
-| `each(@arr)` | Iterator: [index, value] tuples. |
 | `sort([{block,}] @arr)` | Sort. |
 | `nsort(@arr)` | Numeric sort. |
 | `reverse(@arr)` | Reverse list. |
@@ -840,7 +841,7 @@ for binary data.
 |---|---|
 | `keys(%h)` | List of keys. |
 | `values(%h)` | List of values. |
-| `each(%h)` | Iterator: [key, value] tuples. |
+| `each(%h)` | Iterator: the next (key, value), an empty list at the end. Where one value is wanted (`my $k = each(%h)`): the key, or undef. |
 | `exists($h{k})` | Key existence. |
 | `delete($h{k})` | Remove key; returns its value. |
 | `hash_new()` | New empty hash. |

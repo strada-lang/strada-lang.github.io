@@ -330,11 +330,20 @@
     <span class="func">say</span>(<span class="sigil">$2</span>);  <span class="comment"># "world"</span>
 }</code></pre>
 
-            <p><code>$1</code>&ndash;<code>$9</code> are <code>undef</code> if the group doesn't exist or did not take part in the match (for example an optional <code>(b)?</code> that matched nothing). They are syntactic sugar for <code>re::captures()[N]</code>. There is no <code>$10</code> variable: read group 10 and above from <code>re::captures()</code>.</p>
+            <p><code>$1</code>, <code>$2</code>, ... are <code>undef</code> if the group doesn't exist or did not take part in the match (for example an optional <code>(b)?</code> that matched nothing). They are syntactic sugar for <code>re::captures()[N]</code>. <code>$&amp;</code> is the whole match.</p>
+
+            <p>A function's matches are its own, as in Perl. When the function returns, its caller has the captures it had before the call:</p>
+
+            <pre><code>func has_digit(str $s) int { return $s =~ /(\d)/ ? 1 : 0; }
+
+if ("name=bob" =~ /=(\w+)/) {
+    has_digit("x4");
+    say($1);                      # bob
+}</code></pre>
 
             <h2>The re::captures() Function</h2>
 
-            <p>Use <code>re::captures()</code> to get all capture groups as an array. Use this when you need the full match or more than 9 groups. Every group in the pattern gets a slot; a group that did not participate is <code>undef</code>:</p>
+            <p>Use <code>re::captures()</code> to get all capture groups as an array. Use this when you need all groups at once or choose one by a number held in a variable. Every group in the pattern gets a slot; a group that did not participate is <code>undef</code>:</p>
 
             <pre><code><span class="keyword">my</span> <span class="type">str</span> <span class="sigil">$date</span> = <span class="string">"2024-01-15"</span>;
 
@@ -802,6 +811,12 @@ say($word);                               # (?^i:[a-z]+)</code></pre>
                     <li>Use non-capturing groups <code>(?:...)</code> when you don't need the captured text</li>
                 </ul>
             </div>
+
+            <h3>Machine code</h3>
+            <p>A pattern that is used 16 times, or on a text of 8 KB or more, is compiled to machine code, which matches several times faster. This needs no setting. Build with <code>strada --no-regex-jit</code> for a system that does not let programs make code at run time.</p>
+
+            <h3>Patterns that take too many steps</h3>
+            <p>A repeat inside a repeat, such as <code>(a+)+</code>, can take exponential time on text that does not match. The engine stops after 10 million steps, and Strada throws an error you can catch: <code>Regular expression gave up: too much backtracking ...</code>. Write the pattern without the inner repeat, or with a possessive one: <code>(?:a++)+</code>.</p>
 
             <h2>Troubleshooting</h2>
 
