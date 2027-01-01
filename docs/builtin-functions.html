@@ -541,7 +541,7 @@
             <table>
                 <thead><tr><th>Function</th><th>Signature</th><th>Description</th></tr></thead>
                 <tbody>
-                    <tr><td><code>core::signal(name, handler)</code></td><td><code>str, scalar → int</code></td><td>Install signal handler. handler can be a code ref or "IGNORE"/"DEFAULT". A number other than 0 is refused as a handler.</td></tr>
+                    <tr><td><code>core::signal(name, handler)</code></td><td><code>str, scalar → int</code></td><td>Install signal handler. handler can be a code ref or "IGNORE"/"DEFAULT". Returns what was there before: the handler, "IGNORE", or undef (default). A number other than 0 is refused as a handler.</td></tr>
                     <tr><td><code>core::raise(sig)</code></td><td><code>int → int</code></td><td>raise(3).</td></tr>
                     <tr><td><code>core::sigprocmask(how, \@signals)</code></td><td><code>int, array → int</code></td><td>sigprocmask(2) with an array of signal numbers; 0 on success.</td></tr>
                 </tbody>
@@ -761,6 +761,7 @@
                 <tbody>
                     <tr><td><code>core::gc_collect()</code></td><td><code>→ void</code></td><td>Run the cycle collector now.</td></tr>
                     <tr><td><code>core::gc_enable()</code> / <code>core::gc_disable()</code></td><td><code>→ void</code></td><td>Turn automatic cycle collection on / off.</td></tr>
+                    <tr><td><code>core::regex_jit_after(n)</code></td><td><code>int → void</code></td><td>A pattern gets machine code at its <code>n</code>th use in a thread (default 16); 1: at the first. For the whole program; no effect with <code>--no-regex-jit</code>.</td></tr>
                     <tr><td><code>core::gc_threshold(n)</code></td><td><code>int → void</code></td><td>Candidate count that triggers a collection (default 10000; adapts upward while collections free nothing).</td></tr>
                     <tr><td><code>core::gc_collections()</code> / <code>core::gc_freed()</code></td><td><code>→ int</code></td><td>Collections run / values freed so far.</td></tr>
                     <tr><td><code>core::arena_begin()</code></td><td><code>→ void</code></td><td>Start a request arena: values allocated until <code>arena_end</code> are bump-allocated. Single-threaded scopes only.</td></tr>

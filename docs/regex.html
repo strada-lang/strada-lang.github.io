@@ -813,7 +813,7 @@ say($word);                               # (?^i:[a-z]+)</code></pre>
             </div>
 
             <h3>Machine code</h3>
-            <p>A pattern that is used 16 times, or on a text of 8 KB or more, is compiled to machine code, which matches several times faster. This needs no setting. Build with <code>strada --no-regex-jit</code> for a system that does not let programs make code at run time.</p>
+            <p>A pattern that is used 16 times, or on a text of 8 KB or more, is compiled to machine code, which matches several times faster. This needs no setting. <code>core::regex_jit_after(1);</code> at the start of the program does it at the first use, for a program that matches a few patterns very often; another number changes the 16. Build with <code>strada --no-regex-jit</code> for a system that does not let programs make code at run time.</p>
 
             <h3>Patterns that take too many steps</h3>
             <p>A repeat inside a repeat, such as <code>(a+)+</code>, can take exponential time on text that does not match. The engine stops after 10 million steps, and Strada throws an error you can catch: <code>Regular expression gave up: too much backtracking ...</code>. Write the pattern without the inner repeat, or with a possessive one: <code>(?:a++)+</code>.</p>

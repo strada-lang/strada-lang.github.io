@@ -100,7 +100,7 @@
 
             <h2>Parallel Execution</h2>
 
-            <p>Launch multiple async operations concurrently by calling async functions before awaiting:</p>
+            <p>Launch multiple async operations concurrently by calling async functions before awaiting. This saves time when the functions wait (network, disk, sleep); for computation see <a href="#several-cores">Using Several CPU Cores</a>.</p>
 
             <pre><code><span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
     <span class="comment"># Start three operations in parallel</span>
@@ -459,14 +459,68 @@ thread::mutex_destroy(<span class="sigil">$m</span>);</code></pre>
             <p><strong>One thread runs Strada code at a time.</strong> When a program starts its first thread, pool task or <code>async::map</code>, the runtime turns on a global interpreter lock. Only the thread holding it runs Strada code, so an unlocked write to shared data (<code>push</code>, <code>$h{k}++</code>, <code>$shared = "..."</code>) cannot corrupt memory. A program that starts no thread pays nothing.</p>
 
             <ul>
-                <li><strong>The lock changes hands</strong> whenever a thread waits (<code>sleep</code>, <code>thread::join</code>, <code>await</code>, channel <code>send</code>/<code>recv</code>, mutex and condition waits, socket <code>accept</code>/<code>connect</code>/<code>recv</code>, reads from pipes and terminals, <code>system</code>, <code>qx</code>, <code>waitpid</code>, <code>flock</code>, <code>poll</code>/<code>select</code>/<code>epoll_wait</code>, DNS lookups) and, for a busy thread, inside its loops once another thread has waited about 5 ms.</li>
-                <li><strong>What it costs.</strong> CPU-bound threads take turns instead of running in parallel: <code>async::map</code> over pure computation is no faster than a plain loop. Threads that mostly wait (I/O, sleeps, channels) are unaffected.</li>
+                <li><strong>The lock changes hands</strong> whenever a thread waits (<code>sleep</code>, <code>thread::join</code>, <code>await</code>, channel <code>send</code>/<code>recv</code>, mutex and condition waits, socket <code>accept</code>/<code>connect</code>/<code>recv</code>/<code>send</code>, <code>say</code> to a socket, <code>core::write_fd</code>, TLS, database queries, reads from pipes and terminals, <code>system</code>, <code>qx</code>, <code>waitpid</code>, <code>flock</code>, <code>poll</code>/<code>select</code>/<code>epoll_wait</code>, DNS lookups) and, for a busy thread, inside its loops once another thread has waited about 5 ms.</li>
+                <li><strong>What it costs.</strong> CPU-bound threads take turns instead of running in parallel: <code>async::map</code> over pure computation is no faster than a plain loop. Use <a href="#several-cores">child processes</a> for that. Threads that mostly wait (I/O, sleeps, channels) are unaffected.</li>
                 <li><strong>Mutexes still matter for correctness.</strong> A simple statement such as <code>$n++</code> or <code>push(@a, $v)</code> completes before the lock can change hands, but a sequence of statements does not: <code>if (!exists($h{$k})) { $h{$k} = make(); }</code> can interleave with another thread. Hold a mutex around read-modify-write sequences, or use <code>async::atomic</code>.</li>
-                <li><strong>Limits.</strong> A tight arithmetic loop that calls nothing, and recursion with no loop, keep the lock until they finish. A thread blocked writing to a full pipe or socket, or inside a C library call (a database query, a TLS read), holds it too; C code can bracket long work with <code>strada_gil_release()</code> / <code>strada_gil_acquire()</code>.</li>
+                <li><strong>Limits.</strong> A tight arithmetic loop that calls nothing, and recursion with no loop, keep the lock until they finish. So does a thread whose <code>say</code> or <code>print</code> to a pipe waits for a slow reader, and one inside a C library call; C code can bracket long work with <code>strada_gil_release()</code> / <code>strada_gil_acquire()</code>.</li>
+                <li><strong>Several threads, one connection.</strong> A message (one <code>send</code>, <code>say</code> or <code>ssl::write</code>) goes out whole, whoever else writes. Closing a socket or TLS connection ends the wait of a thread that is blocked writing to it, or reading from a TLS one.</li>
                 <li><strong>Turning it off.</strong> Build the program with <code>strada --no-gil</code> to let threads run in parallel. Then every read and write of data another thread may write needs a mutex: an unlocked concurrent write corrupts memory. Read-only sharing needs no lock either way.</li>
                 <li><strong>The setting is part of the built program.</strong> <code>--no-gil</code> and <code>--gil-interval-us N</code> (handover interval for a busy thread, default 5000) are compiler options; no environment variable changes how a built program behaves. <code>strada-interp</code> takes the same two options, and <code>core::gil_info()</code> returns <code>{ enabled, active, interval_us }</code>. A library built on its own gets loop handover checks with <code>--gil-polls</code>.</li>
                 <li><strong>Other build-time settings.</strong> The same rule holds for every runtime switch: <code>--no-gc</code> (start with the cycle collector off), <code>--exit-task-wait-ms N</code> (how long exit waits for running pool tasks, default 1000), and the debugging aids <code>--no-pool</code>, <code>--debug-bless</code> and <code>--check-cleanup=warn</code>. A built program reads none of them from the environment.</li>
             </ul>
+
+            <h2 id="several-cores">Using Several CPU Cores</h2>
+
+            <p>Threads take turns, so they do not make a computation faster. <code>Parallel::Fork</code> does: it runs functions in child processes, one per core.</p>
+
+            <pre><code><span class="keyword">use</span> Parallel::Fork;
+
+<span class="keyword">func</span> <span class="func">count_primes</span>(<span class="type">int</span> <span class="sigil">$from</span>, <span class="type">int</span> <span class="sigil">$to</span>) <span class="type">int</span> {
+    <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$n</span> = <span class="number">0</span>;
+    <span class="keyword">for</span> (<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$i</span> = <span class="sigil">$from</span>; <span class="sigil">$i</span> &lt; <span class="sigil">$to</span>; <span class="sigil">$i</span>++) {
+        <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$prime</span> = <span class="sigil">$i</span> &gt; <span class="number">1</span>;
+        <span class="keyword">for</span> (<span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$d</span> = <span class="number">2</span>; <span class="sigil">$d</span> * <span class="sigil">$d</span> &lt;= <span class="sigil">$i</span>; <span class="sigil">$d</span>++) {
+            <span class="keyword">if</span> (<span class="sigil">$i</span> % <span class="sigil">$d</span> == <span class="number">0</span>) { <span class="sigil">$prime</span> = <span class="number">0</span>; <span class="keyword">last</span>; }
+        }
+        <span class="sigil">$n</span> += <span class="sigil">$prime</span>;
+    }
+    <span class="keyword">return</span> <span class="sigil">$n</span>;
+}
+
+<span class="keyword">func</span> <span class="func">main</span>() <span class="type">int</span> {
+    <span class="comment"># The same function for every item, on all cores; results in input order.</span>
+    <span class="keyword">my</span> <span class="sigil">@starts</span> = <span class="keyword">map</span> { <span class="sigil">$_</span> * <span class="number">100000</span>; } (<span class="number">0</span> .. <span class="number">7</span>);
+    <span class="keyword">my</span> <span class="sigil">@found</span> = <span class="func">Parallel::Fork::map</span>(<span class="keyword">func</span> (<span class="sigil">$s</span>) { <span class="keyword">return</span> <span class="func">count_primes</span>(<span class="sigil">$s</span>, <span class="sigil">$s</span> + <span class="number">100000</span>); }, \<span class="sigil">@starts</span>);
+    <span class="func">say</span>(<span class="func">join</span>(<span class="string">" "</span>, <span class="sigil">@found</span>));
+
+    <span class="comment"># A worker that stays and is sent its work.</span>
+    <span class="keyword">my</span> <span class="sigil">$job</span> = <span class="func">Parallel::Fork::start</span>(<span class="keyword">func</span> () {
+        <span class="keyword">my</span> <span class="type">int</span> <span class="sigil">$done</span> = <span class="number">0</span>;
+        <span class="keyword">while</span> (<span class="keyword">my</span> <span class="sigil">$m</span> = <span class="func">Parallel::Fork::recv</span>()) {          <span class="comment"># undef: no more work</span>
+            <span class="func">Parallel::Fork::send</span>({ id =&gt; <span class="sigil">$m</span>-&gt;{<span class="string">"id"</span>}, primes =&gt; <span class="func">count_primes</span>(<span class="number">0</span>, <span class="sigil">$m</span>-&gt;{<span class="string">"to"</span>}) });
+            <span class="sigil">$done</span>++;
+        }
+        <span class="keyword">return</span> <span class="string">"${done} answers"</span>;
+    });
+    <span class="sigil">$job</span>-&gt;send({ id =&gt; <span class="number">1</span>, to =&gt; <span class="number">100</span> });
+    <span class="sigil">$job</span>-&gt;send({ id =&gt; <span class="number">2</span>, to =&gt; <span class="number">1000</span> });
+    <span class="keyword">for</span> (<span class="number">1</span> .. <span class="number">2</span>) {
+        <span class="keyword">my</span> <span class="sigil">$r</span> = <span class="sigil">$job</span>-&gt;recv();
+        <span class="func">say</span>(<span class="sigil">$r</span>-&gt;{<span class="string">"id"</span>} . <span class="string">": "</span> . <span class="sigil">$r</span>-&gt;{<span class="string">"primes"</span>});
+    }
+    <span class="func">say</span>(<span class="sigil">$job</span>-&gt;result());                                  <span class="comment"># ends the worker's loop</span>
+    <span class="keyword">return</span> <span class="number">0</span>;
+}</code></pre>
+
+            <ul>
+                <li><strong>The child is a copy of the parent.</strong> It sees every variable the parent had when it started, and its own changes stay in it. Results and messages are copies too.</li>
+                <li><strong>What can be sent.</strong> Numbers, strings, arrays, hashes and objects, nested; not functions, file handles or database connections (open those inside the job). <code>undef</code> can be returned but not sent as a message.</li>
+                <li><strong>Messages.</strong> Only jobs made by <code>start</code> have them. <code>recv()</code> waits, and gives <code>undef</code> once the other side has ended; <code>recv($ms)</code> waits at most that many milliseconds, which is how one parent serves several workers.</li>
+                <li><strong>Errors.</strong> An exception in the job is thrown by <code>result()</code>, <code>run</code> or <code>map</code> in the parent, with its class. If the child was killed, <code>result()</code> says so.</li>
+                <li><strong>When it pays off.</strong> Each item must take longer than starting a process and copying its data. Start jobs before the program starts threads.</li>
+            </ul>
+
+            <p><code>stradadoc Parallel::Fork</code> shows the whole reference.</p>
 
             <h2>Event Loop and Green Tasks (Async::Loop)</h2>
 

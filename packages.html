@@ -112,6 +112,8 @@ pacco add NAME             <span class="comment"># into pacco.toml, and install 
                 </tbody>
             </table>
 
+            <p>A line <code>strada = "0.9"</code> under <code>[package]</code> says which Strada the package needs; <code>pacco</code> takes the newest version that fits yours (<code>strada --version</code>). <code>"0.9"</code> means 0.9.0 and later, below 0.10.</p>
+
             <h2 id="publish">Listing Your Package</h2>
 
             <p>A package is a public GitHub repository with its modules in <code>lib/</code>, tests in <code>t/</code>, a README and a license.</p>
