@@ -299,7 +299,7 @@ Use `core::` in user code. `sys::` is a legacy alias (the compiler normalizes
 | `core::rewind(fh)` | `scalar → int` | rewind(3). |
 | `core::clearerr(fh)` | `scalar → void` | clearerr(3). |
 | `core::ferror(fh)` | `scalar → int` | ferror(3). |
-| `core::fileno(fh)` | `scalar → int` | Underlying fd. |
+| `core::fileno(fh)` | `scalar → int` | Underlying fd of a file handle or socket; -1 for anything else. |
 | `core::fread(fh [, len])` | `scalar [, int] → str` | With len, read up to len bytes from the current position; without it, read the whole file behind fh (from the start). |
 | `core::fwrite(fh, data [, len])` | `scalar, str [, int] → void` | Write data to fh (only the first len bytes when len is given). |
 | `core::fgetc(fh)` | `scalar → int` | Read one char (-1 on EOF). |
@@ -470,7 +470,7 @@ Use `core::` in user code. `sys::` is a legacy alias (the compiler normalizes
 
 | Function | Signature | Description |
 |---|---|---|
-| `core::signal(name, handler)` | `str, scalar → int` | Install signal handler. handler can be a code ref or "IGNORE"/"DEFAULT". A number other than 0 is refused as a handler (it was taken as a function address). |
+| `core::signal(name, handler)` | `str, scalar → int` | Install signal handler. handler can be a code ref or "IGNORE"/"DEFAULT". Returns what was there before: the handler, "IGNORE", or undef (default). A number other than 0 is refused as a handler (it was taken as a function address). |
 | `core::raise(sig)` | `int → int` | raise(3). |
 | `core::sigprocmask(how, \@signals)` | `int, array → int` | sigprocmask(2) with an array of signal numbers; 0 on success. |
 
@@ -683,6 +683,7 @@ A mistake in a template is an error with Perl's message (`Invalid type 'y' in pa
 |---|---|---|
 | `core::gc_collect()` | `→ void` | Run the cycle collector now. |
 | `core::gc_enable()` / `core::gc_disable()` | `→ void` | Turn automatic cycle collection on / off. |
+| `core::regex_jit_after(n)` | `int → void` | A pattern gets machine code at its `n`th use in a thread (default 16); 1: at the first. `n` below 1 is an error. For the whole program, both backends; no effect with `--no-regex-jit`. |
 | `core::gc_threshold(n)` | `int → void` | Candidate count that triggers a collection (default 10000; adapts upward while collections free nothing). |
 | `core::gc_collections()` / `core::gc_freed()` | `→ int` | Collections run / values freed so far. |
 | `core::arena_begin()` | `→ void` | Start a request arena: values allocated until `arena_end` are bump-allocated. Single-threaded scopes only. |
