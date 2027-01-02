@@ -233,7 +233,7 @@
 
 <span class="comment"># Two-step compilation (manual)</span>
 ./stradac input.strada output.c
-gcc -o output output.c runtime/strada_runtime.c -Iruntime -ldl -lm
+gcc -o output output.c -Iruntime $(./strada --embed-ldflags)
 ./output</code></pre>
 
             <h2>Project Structure</h2>
